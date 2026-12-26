@@ -5,6 +5,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.horizonmc.farmersdelight.integration.NexoBridge;
+import com.horizonmc.farmersdelight.integration.CraftEngineBridge;
 import org.bukkit.Material;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
@@ -25,15 +26,17 @@ public final class RecipeCatalog {
     private static final int[] POT_SLOTS = {10, 11, 12, 13, 14, 15};
     private final Plugin plugin;
     private final NexoBridge nexo;
+    private final CraftEngineBridge craftEngine;
     private final List<CookingRecipe> cookingRecipes = new ArrayList<>();
     private final List<CuttingRecipe> cuttingRecipes = new ArrayList<>();
     private final List<RecipeCard> recipeCards = new ArrayList<>();
     private final Map<String, String> russianTranslations = new HashMap<>();
     private boolean loaded;
 
-    public RecipeCatalog(Plugin plugin, NexoBridge nexo) {
+    public RecipeCatalog(Plugin plugin, NexoBridge nexo, CraftEngineBridge craftEngine) {
         this.plugin = plugin;
         this.nexo = nexo;
+        this.craftEngine = craftEngine;
     }
 
     public void load() {
@@ -124,13 +127,15 @@ public final class RecipeCatalog {
         String id = namespacedId.toLowerCase(Locale.ROOT);
         ItemStack result;
         if (id.startsWith("farmersdelight:")) {
-            result = nexo.createItem("fd_" + id.substring("farmersdelight:".length()));
+            result = craftEngine.createItem(id);
+            if (result == null) {
+                result = nexo.createItem("fd_" + id.substring("farmersdelight:".length()));
+            }
         } else if (id.startsWith("minecraft:")) {
             Material material = Material.matchMaterial(id.substring("minecraft:".length()).toUpperCase(Locale.ROOT));
             result = material == null ? null : new ItemStack(material);
         } else {
-            int separator = id.indexOf(':');
-            result = nexo.createItem("fd_" + id.substring(separator + 1));
+            result = craftEngine.createItem(id);
         }
         if (result != null) result.setAmount(Math.max(1, Math.min(result.getMaxStackSize(), amount)));
         return result;
@@ -235,7 +240,9 @@ public final class RecipeCatalog {
 
     private void addNexo(List<ItemStack> target, String... ids) {
         for (String id : ids) {
-            ItemStack item = nexo.createItem(id);
+            String shortId = id.startsWith("fd_") ? id.substring(3) : id;
+            ItemStack item = craftEngine.createItem("farmersdelight:" + shortId);
+            if (item == null) item = nexo.createItem(id);
             if (item != null) addUnique(target, item);
         }
     }
