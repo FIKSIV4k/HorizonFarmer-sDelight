@@ -292,7 +292,9 @@ public final class RecipeCatalog {
             if (object.has("tag")) tools.add(object.get("tag").getAsString());
             else if (object.has("item")) tools.add(object.get("item").getAsString());
         }
-        return input == null || outputs.isEmpty() ? null : new CuttingRecipe(file, input, outputs, tools);
+        String sound = string(root, "sound", null);
+        return input == null || outputs.isEmpty() ? null
+                : new CuttingRecipe(file, input, outputs, tools, sound);
     }
 
     private Ingredient parseIngredient(JsonElement element) {
@@ -350,5 +352,5 @@ public final class RecipeCatalog {
     public record CookingRecipe(String id, List<Ingredient> ingredients, String resultId,
                                 int resultAmount, int cookingTimeTicks, String containerId) {}
     public record CuttingRecipe(String id, Ingredient input, List<ItemResult> results,
-                                List<String> toolRules) {}
+                                List<String> toolRules, String sound) {}
 }
