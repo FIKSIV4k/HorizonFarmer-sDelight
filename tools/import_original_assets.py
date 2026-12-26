@@ -445,6 +445,9 @@ def generate_craftengine_pack(
             "minecraft:cooked_cod", "minecraft:cooked_salmon",
             "farmersdelight:cooked_cod_slice", "farmersdelight:cooked_salmon_slice",
         ],
+        "forge:cooked_fishes/salmon": [
+            "minecraft:cooked_salmon", "farmersdelight:cooked_salmon_slice",
+        ],
         "forge:crops/carrot": ["minecraft:carrot"],
         "forge:crops/beetroot": ["minecraft:beetroot"],
         "forge:eggs": ["minecraft:egg"],
