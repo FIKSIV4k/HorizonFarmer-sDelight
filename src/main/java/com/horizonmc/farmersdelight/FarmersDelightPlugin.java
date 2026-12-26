@@ -3,6 +3,7 @@ package com.horizonmc.farmersdelight;
 import com.horizonmc.farmersdelight.cooking.CookingStationListener;
 import com.horizonmc.farmersdelight.cooking.RecipeCatalog;
 import com.horizonmc.farmersdelight.cooking.OriginalRecipeRegistrar;
+import com.horizonmc.farmersdelight.cooking.RecipeBook;
 import com.horizonmc.farmersdelight.integration.NexoBridge;
 import com.horizonmc.farmersdelight.food.NourishmentListener;
 import com.horizonmc.farmersdelight.pack.ResourcePackInstaller;
@@ -20,6 +21,7 @@ public final class FarmersDelightPlugin extends JavaPlugin {
     private RecipeCatalog recipes;
     private CookingStationListener cookingStations;
     private OriginalRecipeRegistrar originalRecipes;
+    private RecipeBook recipeBook;
     private volatile boolean itemsReady;
 
     @Override
@@ -58,6 +60,8 @@ public final class FarmersDelightPlugin extends JavaPlugin {
             if (recipes.isLoaded()) {
                 originalRecipes = new OriginalRecipeRegistrar(this, recipes);
                 originalRecipes.registerAll();
+                recipeBook = new RecipeBook(this, recipes);
+                Bukkit.getPluginManager().registerEvents(recipeBook, this);
                 cookingStations.loadStoredStations();
             }
             getLogger().info("Nexo items are ready. Loaded " + recipes.cookingCount()
@@ -95,7 +99,20 @@ public final class FarmersDelightPlugin extends JavaPlugin {
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
-            sender.sendMessage("§6Farmer's Delight §7| §f/fd give <item-id> [amount]");
+            sender.sendMessage("§6Farmer's Delight §7| §f/fd book §7• §f/fd give <item-id> [amount]");
+            return true;
+        }
+
+        if (args[0].equalsIgnoreCase("book") || args[0].equalsIgnoreCase("recipes")) {
+            if (!(sender instanceof Player player)) {
+                sender.sendMessage("§cКулинарную книгу может открыть только игрок.");
+                return true;
+            }
+            if (!itemsReady || recipeBook == null) {
+                sender.sendMessage("§eNexo ещё загружает предметы. Попробуй через секунду.");
+                return true;
+            }
+            recipeBook.open(player);
             return true;
         }
 
