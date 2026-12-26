@@ -1,13 +1,19 @@
 # Horizon Farmer's Delight
-# Nexo is optional for startup but required for custom items, models and furniture.
-# Without Nexo, the plugin loads in limited mode and reports this in the console.
+# CraftEngine is the preferred provider for custom items, models and native recipes.
+# Nexo remains supported as a legacy fallback. Without either provider, only vanilla-item recipes work.
 # All cooking visuals and sounds are event-driven. There are no repeating particle/sound tasks.
 
 settings:
   # Require a heat source beneath/next to the cooking pot before starting a recipe.
   require-heat-source: true
 
-  # Copy the bundled original pack and generated Nexo item configs on first boot/update.
+  # CraftEngine: install the generated items.yml, recipes.yml and original Farmer's Delight assets.
+  install-craftengine-pack: true
+
+  # Request one /ce reload all after new CraftEngine files have been installed.
+  auto-reload-craftengine: true
+
+  # Nexo compatibility mode: install the generated Nexo item config and resource pack.
   install-original-pack: true
 
   # When assets/configs changed, request a one-time Nexo reload after startup.
