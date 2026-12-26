@@ -391,7 +391,7 @@ def generate_craftengine_pack(
                 "      components:",
                 "        minecraft:consumable:",
                 f"          consume_seconds: {'0.8' if fast else '1.6'}",
-                f"          animation: {'drink' if short_id in {'apple_cider', 'melon_juice', 'hot_cocoa', 'milk_bottle'} else 'eat'}",
+                f"          animation: {'drink' if short_id in {'apple_cider', 'bone_broth'} else 'eat'}",
                 f"          sound: {'minecraft:entity.generic.drink' if short_id in {'apple_cider', 'melon_juice', 'hot_cocoa', 'milk_bottle'} else 'minecraft:entity.generic.eat'}",
                 "          has_consume_particles: true",
             ]
