@@ -210,7 +210,7 @@ public final class RecipeCatalog {
             case "forge:salad_ingredients" -> vegetable(type, nexoId)
                     || type == Material.SWEET_BERRIES || type == Material.GLOW_BERRIES;
             case "forge:pasta" -> isNexo(nexoId, "fd_raw_pasta");
-            case "forge:dough" -> isNexo(nexoId, "fd_wheat_dough") || type == Material.WHEAT;
+            case "forge:dough" -> isNexo(nexoId, "fd_wheat_dough");
             default -> id.startsWith("minecraft:") && itemMatches(id, stack);
         };
     }
