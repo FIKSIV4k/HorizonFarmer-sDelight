@@ -14,8 +14,10 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.logging.Level;
 
@@ -26,6 +28,7 @@ public final class RecipeCatalog {
     private final List<CookingRecipe> cookingRecipes = new ArrayList<>();
     private final List<CuttingRecipe> cuttingRecipes = new ArrayList<>();
     private final List<RecipeCard> recipeCards = new ArrayList<>();
+    private final Map<String, String> russianTranslations = new HashMap<>();
     private boolean loaded;
 
     public RecipeCatalog(Plugin plugin, NexoBridge nexo) {
@@ -37,6 +40,8 @@ public final class RecipeCatalog {
         cookingRecipes.clear();
         cuttingRecipes.clear();
         recipeCards.clear();
+        russianTranslations.clear();
+        loadRussianTranslations();
         try (InputStream input = plugin.getResource("fd/recipes/index.json")) {
             if (input == null) {
                 plugin.getLogger().warning("Recipe index not found. Run tools/import_original_assets.py before packaging.");
@@ -294,8 +299,8 @@ public final class RecipeCatalog {
             for (JsonElement element : root.getAsJsonArray("ingredients")) {
                 List<Matcher> matchers = new ArrayList<>();
                 flatten(element, matchers);
-                String label = matchers.stream().map(Matcher::value)
-                        .map(RecipeCatalog::prettyId).distinct()
+                String label = matchers.stream()
+                        .map(this::localizedMatcherName).distinct()
                         .reduce((a, b) -> a + " / " + b).orElse("Неизвестный ингредиент");
                 ingredients.add(label);
             }
@@ -304,28 +309,308 @@ public final class RecipeCatalog {
             for (String symbol : key.keySet()) {
                 List<Matcher> matchers = new ArrayList<>();
                 flatten(key.get(symbol), matchers);
-                String label = matchers.stream().map(Matcher::value)
-                        .map(RecipeCatalog::prettyId).distinct()
+                String label = matchers.stream()
+                        .map(this::localizedMatcherName).distinct()
                         .reduce((a, b) -> a + " / " + b).orElse("Неизвестный ингредиент");
                 ingredients.add(label);
             }
         } else if (root.has("ingredient")) {
             List<Matcher> matchers = new ArrayList<>();
             flatten(root.get("ingredient"), matchers);
-            for (Matcher matcher : matchers) ingredients.add(prettyId(matcher.value()));
+            for (Matcher matcher : matchers) ingredients.add(localizedMatcherName(matcher));
         }
 
         String id = file.endsWith(".json") ? file.substring(0, file.length() - 5) : file;
         return new RecipeCard(id, category, output, count, ingredients);
     }
 
-    private static String prettyId(String id) {
-        if (id == null) return "Неизвестно";
+    private void loadRussianTranslations() {
+        try (InputStream input = plugin.getResource("fd/ru_ru.json")) {
+            if (input == null) {
+                plugin.getLogger().warning("Russian Farmer's Delight language file is missing.");
+                return;
+            }
+            JsonElement parsed = JsonParser.parseReader(
+                    new InputStreamReader(input, StandardCharsets.UTF_8));
+            if (!parsed.isJsonObject()) return;
+            for (Map.Entry<String, JsonElement> entry : parsed.getAsJsonObject().entrySet()) {
+                if (entry.getValue().isJsonPrimitive()) {
+                    russianTranslations.put(entry.getKey(), entry.getValue().getAsString());
+                }
+            }
+        } catch (Exception exception) {
+            plugin.getLogger().log(Level.WARNING, "Could not load Russian Farmer's Delight translations.", exception);
+        }
+    }
+
+    /** Returns an actual Russian display name for a recipe ingredient/result. */
+    public String localizedName(String namespacedId) {
+        if (namespacedId == null || namespacedId.isBlank()) return "Неизвестный предмет";
+        String id = namespacedId.toLowerCase(Locale.ROOT);
         int separator = id.indexOf(':');
-        String value = separator >= 0 ? id.substring(separator + 1) : id;
-        if (value.startsWith("crops/")) value = value.substring("crops/".length());
-        if (value.startsWith("dyes/")) value = value.substring("dyes/".length()) + " краска";
-        return value.replace('_', ' ').replace('/', ' ');
+        String namespace = separator >= 0 ? id.substring(0, separator) : "minecraft";
+        String path = separator >= 0 ? id.substring(separator + 1) : id;
+
+        if (namespace.equals("farmersdelight")) {
+            String translated = russianTranslations.get("item.farmersdelight." + path);
+            if (translated == null) translated = russianTranslations.get("block.farmersdelight." + path);
+            if (translated != null && !translated.isBlank()) return translated;
+            return "Предмет Farmer's Delight";
+        }
+        if (namespace.equals("minecraft")) {
+            return vanillaRussianName(path);
+        }
+        if (namespace.equals("create") && path.equals("wheat_flour")) return "Пшеничная мука";
+        if (namespace.equals("silentgear") && path.equals("netherwood_log")) return "Бревно незердерева";
+        if (namespace.equals("silentgear") && path.equals("stripped_netherwood_log")) return "Обтёсанное бревно незердерева";
+        return "Предмет: " + path.replace('_', ' ').replace('/', ' ');
+    }
+
+    private String localizedMatcherName(Matcher matcher) {
+        if (!matcher.tag()) return localizedName(matcher.value());
+        return switch (matcher.value().toLowerCase(Locale.ROOT)) {
+            case "forge:berries" -> "Ягоды";
+            case "forge:bones" -> "Кости";
+            case "forge:bread" -> "Хлеб";
+            case "forge:buckets/water" -> "Ведро воды";
+            case "forge:cooked_bacon" -> "Жареный бекон";
+            case "forge:cooked_beef" -> "Жареная говядина";
+            case "forge:cooked_chicken" -> "Жареная курица";
+            case "forge:cooked_eggs" -> "Яичница";
+            case "forge:cooked_fishes" -> "Приготовленная рыба";
+            case "forge:cooked_fishes/salmon" -> "Жареный лосось";
+            case "forge:cooked_fishes/cod" -> "Жареная треска";
+            case "forge:cooked_mutton" -> "Жареная баранина";
+            case "forge:cooked_pork" -> "Жареная свинина";
+            case "forge:crops/beetroot" -> "Свёкла";
+            case "forge:crops/cabbage" -> "Капуста";
+            case "forge:crops/carrot" -> "Морковь";
+            case "forge:crops/onion" -> "Лук";
+            case "forge:crops/potato" -> "Картофель";
+            case "forge:crops/rice" -> "Рис";
+            case "forge:crops/tomato" -> "Томат";
+            case "forge:crops/wheat" -> "Пшеница";
+            case "forge:dough" -> "Тесто";
+            case "forge:eggs" -> "Яйца";
+            case "forge:ingots/iron" -> "Железный слиток";
+            case "forge:milk" -> "Молоко";
+            case "forge:mushrooms" -> "Грибы";
+            case "forge:pasta" -> "Паста";
+            case "forge:raw_beef" -> "Сырая говядина";
+            case "forge:raw_chicken" -> "Сырая курица";
+            case "forge:raw_fishes" -> "Сырая рыба";
+            case "forge:raw_fishes/cod" -> "Сырая треска";
+            case "forge:raw_fishes/salmon" -> "Сырой лосось";
+            case "forge:raw_meat" -> "Сырое мясо";
+            case "forge:raw_mutton" -> "Сырая баранина";
+            case "forge:raw_pork" -> "Сырая свинина";
+            case "forge:salad_ingredients" -> "Ингредиенты для салата";
+            case "forge:vegetables" -> "Овощи";
+            case "forge:tools/knives" -> "Нож";
+            case "forge:shears" -> "Ножницы";
+            case "farmersdelight:canvas_signs" -> "Холщовая табличка";
+            case "farmersdelight:hanging_canvas_signs" -> "Подвесная холщовая табличка";
+            case "minecraft:axes" -> "Топор";
+            case "minecraft:hoes" -> "Мотыга";
+            case "minecraft:logs" -> "Брёвна";
+            case "minecraft:pickaxes" -> "Кирка";
+            case "minecraft:planks" -> "Доски";
+            case "minecraft:shears" -> "Ножницы";
+            case "minecraft:shovels" -> "Лопата";
+            default -> {
+                String value = matcher.value().toLowerCase(Locale.ROOT);
+                if (value.startsWith("forge:dyes/")) {
+                    yield dyeRussianName(value.substring("forge:dyes/".length())) + " краситель";
+                }
+                yield "Ингредиент";
+            }
+        };
+    }
+
+    private static String dyeRussianName(String color) {
+        return switch (color) {
+            case "black" -> "Чёрный";
+            case "blue" -> "Синий";
+            case "brown" -> "Коричневый";
+            case "cyan" -> "Бирюзовый";
+            case "gray" -> "Серый";
+            case "green" -> "Зелёный";
+            case "light_blue" -> "Голубой";
+            case "light_gray" -> "Светло-серый";
+            case "lime" -> "Лаймовый";
+            case "magenta" -> "Пурпурный";
+            case "orange" -> "Оранжевый";
+            case "pink" -> "Розовый";
+            case "purple" -> "Фиолетовый";
+            case "red" -> "Красный";
+            case "white" -> "Белый";
+            case "yellow" -> "Жёлтый";
+            default -> "Цветной";
+        };
+    }
+
+    private static String vanillaRussianName(String id) {
+        String exact = switch (id) {
+            case "acacia_log", "acacia_wood" -> "Акациевая древесина";
+            case "allium" -> "Лук-батун";
+            case "amethyst_block" -> "Аметистовый блок";
+            case "amethyst_shard" -> "Осколок аметиста";
+            case "apple" -> "Яблоко";
+            case "azure_bluet" -> "Хьюстон";
+            case "baked_potato" -> "Печёный картофель";
+            case "beef" -> "Сырая говядина";
+            case "beetroot" -> "Свёкла";
+            case "beetroot_seeds" -> "Семена свёклы";
+            case "beetroot_soup" -> "Свекольный суп";
+            case "black_dye" -> "Чёрный краситель";
+            case "blue_dye" -> "Синий краситель";
+            case "blue_orchid" -> "Синяя орхидея";
+            case "bone" -> "Кость";
+            case "bone_meal" -> "Костная мука";
+            case "book" -> "Книга";
+            case "bowl" -> "Миска";
+            case "bread" -> "Хлеб";
+            case "brick" -> "Кирпич";
+            case "bricks" -> "Кирпичи";
+            case "brown_mushroom" -> "Коричневый гриб";
+            case "bucket" -> "Ведро";
+            case "cake" -> "Торт";
+            case "campfire" -> "Костёр";
+            case "carrot" -> "Морковь";
+            case "chain" -> "Цепь";
+            case "chest" -> "Сундук";
+            case "chest_minecart" -> "Вагонетка с сундуком";
+            case "chicken" -> "Сырая курица";
+            case "clay" -> "Глина";
+            case "clay_ball" -> "Комок глины";
+            case "cobbled_deepslate" -> "Булыжный глубинный сланец";
+            case "cobblestone" -> "Булыжник";
+            case "cocoa_beans" -> "Какао-бобы";
+            case "cod" -> "Сырая треска";
+            case "cooked_beef" -> "Стейк";
+            case "cooked_chicken" -> "Жареная курица";
+            case "cooked_cod" -> "Жареная треска";
+            case "cooked_mutton" -> "Жареная баранина";
+            case "cooked_porkchop" -> "Жареная свинина";
+            case "cooked_rabbit" -> "Жареный кролик";
+            case "cooked_salmon" -> "Жареный лосось";
+            case "crimson_fungus" -> "Багровый гриб";
+            case "dandelion" -> "Одуванчик";
+            case "diamond" -> "Алмаз";
+            case "dirt" -> "Земля";
+            case "dried_kelp" -> "Сушёная ламинария";
+            case "egg" -> "Яйцо";
+            case "flint" -> "Кремень";
+            case "glass_bottle" -> "Бутылочка";
+            case "glow_berries" -> "Светящиеся ягоды";
+            case "glow_lichen" -> "Светящийся лишайник";
+            case "gold_ingot" -> "Золотой слиток";
+            case "golden_carrot" -> "Золотая морковь";
+            case "gravel" -> "Гравий";
+            case "green_dye" -> "Зелёный краситель";
+            case "hanging_roots" -> "Свисающие корни";
+            case "hay_block" -> "Сноп сена";
+            case "honey_bottle" -> "Бутылочка мёда";
+            case "hopper" -> "Воронка";
+            case "ink_sac" -> "Чернильный мешок";
+            case "iron_nugget" -> "Железный самородок";
+            case "lead" -> "Поводок";
+            case "leather" -> "Кожа";
+            case "leather_boots" -> "Кожаные ботинки";
+            case "leather_chestplate" -> "Кожаная куртка";
+            case "leather_helmet" -> "Кожаный шлем";
+            case "leather_horse_armor" -> "Кожаная конская броня";
+            case "leather_leggings" -> "Кожаные штаны";
+            case "lily_of_the_valley" -> "Ландыш";
+            case "melon" -> "Арбуз";
+            case "melon_slice" -> "Ломтик арбуза";
+            case "milk_bucket" -> "Ведро молока";
+            case "minecart" -> "Вагонетка";
+            case "mud" -> "Грязь";
+            case "mushroom_stew" -> "Грибной суп";
+            case "mutton" -> "Сырая баранина";
+            case "nether_brick" -> "Адский кирпич";
+            case "nether_bricks" -> "Адские кирпичи";
+            case "netherite_ingot" -> "Незеритовый слиток";
+            case "netherite_upgrade_smithing_template" -> "Кузнечный шаблон незеритового улучшения";
+            case "orange_dye" -> "Оранжевый краситель";
+            case "oxeye_daisy" -> "Ромашка";
+            case "packed_mud" -> "Утрамбованная грязь";
+            case "painting" -> "Картина";
+            case "paper" -> "Бумага";
+            case "porkchop" -> "Сырая свинина";
+            case "potato" -> "Картофель";
+            case "pumpkin" -> "Тыква";
+            case "pumpkin_pie" -> "Тыквенный пирог";
+            case "pumpkin_seeds" -> "Семена тыквы";
+            case "quartz" -> "Кварц";
+            case "quartz_block" -> "Кварцевый блок";
+            case "rabbit" -> "Сырой кролик";
+            case "rabbit_stew" -> "Рагу из кролика";
+            case "red_dye" -> "Красный краситель";
+            case "red_mushroom" -> "Красный гриб";
+            case "rotten_flesh" -> "Гнилая плоть";
+            case "saddle" -> "Седло";
+            case "salmon" -> "Сырой лосось";
+            case "scaffolding" -> "Подмостки";
+            case "sugar" -> "Сахар";
+            case "sweet_berries" -> "Сладкие ягоды";
+            case "tnt" -> "Динамит";
+            case "tnt_minecart" -> "Вагонетка с динамитом";
+            case "torchflower" -> "Факельник";
+            case "white_dye" -> "Белый краситель";
+            case "wither_rose" -> "Роза визера";
+            case "wooden_shovel" -> "Деревянная лопата";
+            case "yellow_dye" -> "Жёлтый краситель";
+            default -> null;
+        };
+        if (exact != null) return exact;
+
+        String value = id;
+        boolean stripped = value.startsWith("stripped_");
+        if (stripped) value = value.substring("stripped_".length());
+
+        String[] woodTypes = {"dark_oak", "mangrove", "cherry", "acacia", "birch", "spruce",
+                "jungle", "crimson", "warped", "oak", "bamboo"};
+        for (String wood : woodTypes) {
+            if (!value.startsWith(wood + "_")) continue;
+            String adjective = switch (wood) {
+                case "dark_oak" -> "из тёмного дуба";
+                case "mangrove" -> "мангровые";
+                case "cherry" -> "вишнёвые";
+                case "acacia" -> "акациевые";
+                case "birch" -> "берёзовые";
+                case "spruce" -> "еловые";
+                case "jungle" -> "из тропического дерева";
+                case "crimson" -> "багровые";
+                case "warped" -> "искажённые";
+                case "bamboo" -> "бамбуковые";
+                default -> "дубовые";
+            };
+            String suffix = value.substring(wood.length() + 1);
+            if (stripped) adjective = "обтёсанные " + adjective;
+            String noun = switch (suffix) {
+                case "log", "stem" -> "брёвна";
+                case "wood", "hyphae", "block" -> "древесина";
+                case "planks" -> "доски";
+                case "slab" -> "плита";
+                case "stairs" -> "ступени";
+                case "door" -> "дверь";
+                case "trapdoor" -> "люк";
+                case "button" -> "кнопка";
+                case "pressure_plate" -> "нажимная плита";
+                case "fence" -> "забор";
+                case "fence_gate" -> "калитка";
+                case "sign" -> "табличка";
+                case "hanging_sign" -> "подвесная табличка";
+                case "boat", "raft" -> "лодка";
+                case "chest_boat", "chest_raft" -> "лодка с сундуком";
+                default -> null;
+            };
+            if (noun != null) return adjective.substring(0, 1).toUpperCase(Locale.ROOT)
+                    + adjective.substring(1) + " " + noun;
+        }
+        return "Предмет";
     }
 
     public record RecipeCard(String id, String category, String resultId,
