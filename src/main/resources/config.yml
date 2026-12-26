@@ -1,0 +1,36 @@
+# Horizon Farmer's Delight
+# All cooking visuals and sounds are event-driven. There are no repeating particle/sound tasks.
+
+settings:
+  # Require a heat source beneath/next to the cooking pot before starting a recipe.
+  require-heat-source: true
+
+  # Copy the bundled original pack and generated Nexo item configs on first boot/update.
+  install-original-pack: true
+
+  # When assets/configs changed, request a one-time Nexo reload after startup.
+  # This is not run on normal restarts when nothing changed.
+  auto-reload-nexo: true
+
+  # Event-only effects. Disabling these does not affect the cooking mechanics.
+  cooking-visuals: true
+  cooking-sounds: true
+  cutting-visuals: true
+  cutting-sounds: true
+
+  # Chance to add a recipe scroll to a successful fishing catch.
+  # Fishing integration is reserved for the next implementation milestone.
+fishing:
+  enabled: true
+  recipe-scroll-chance: 0.02
+
+messages:
+  prefix: "<dark_gray>[<gold>Farmer's Delight</gold>]</dark_gray> "
+  no-heat: "<red>Для готовки нужен источник тепла под котлом."
+  no-recipe: "<red>Из этих ингредиентов пока не получается приготовить блюдо."
+  cooking-started: "<yellow>Готовка началась. Вернись чуть позже!"
+  cooking-progress: "<gray>Блюдо ещё готовится: <white>{seconds} сек.</white>"
+  cooking-ready: "<green>Блюдо готово! Забери его из котла."
+  item-given: "<green>Предмет выдан."
+  no-permission: "<red>Недостаточно прав."
+  nexo-loading: "<yellow>Nexo ещё загружает предметы. Попробуй через секунду."
