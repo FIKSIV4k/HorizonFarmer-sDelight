@@ -73,8 +73,13 @@ public final class CuttingBoardHandler {
                     Material.OAK_PLANKS.createBlockData());
         }
         if (plugin.getConfig().getBoolean("settings.cutting-sounds", true)) {
-            location.getWorld().playSound(location, Sound.ENTITY_PLAYER_ATTACK_SWEEP, 0.7f, 1.35f);
-            location.getWorld().playSound(location, Sound.BLOCK_WOOD_HIT, 0.5f, 1.25f);
+            String sound = recipe.sound();
+            if (sound == null || sound.isBlank()) {
+                // Original Farmer's Delight sound event: resolves to the bundled
+                // knife1/knife2 variants in the installed Nexo resource pack.
+                sound = "farmersdelight:block.cutting_board.knife_cut";
+            }
+            location.getWorld().playSound(location, sound, 0.75f, 1.0f);
         }
     }
 
