@@ -219,14 +219,14 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
             ]
             if short_id in BOWL_FOODS:
                 lines += ["      replacement:", "        minecraft_type: BOWL"]
-            if short_id == "apple_cider":
+            if short_id in {"apple_cider", "glow_berry_custard"}:
                 lines += ["      replacement:", "        minecraft_type: GLASS_BOTTLE"]
             lines += [
                 "    consumable:",
                 f"      consume_duration: {'0.8s' if fast else '1.6s'}",
-                "      sound: minecraft:entity.generic.eat",
+                f"      sound: {'minecraft:entity.generic.drink' if short_id in {'apple_cider', 'bone_broth'} else 'minecraft:entity.generic.eat'}",
                 "      consume_particles: true",
-                "      animation: EAT",
+                f"      animation: {'DRINK' if short_id in {'apple_cider', 'bone_broth'} else 'EAT'}",
             ]
             if short_id in FOOD_EFFECTS:
                 effect, duration, amplifier, probability = FOOD_EFFECTS[short_id]
