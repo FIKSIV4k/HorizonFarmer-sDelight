@@ -1,4 +1,6 @@
 # Horizon Farmer's Delight
+# Nexo is optional for startup but required for custom items, models and furniture.
+# Without Nexo, the plugin loads in limited mode and reports this in the console.
 # All cooking visuals and sounds are event-driven. There are no repeating particle/sound tasks.
 
 settings:
