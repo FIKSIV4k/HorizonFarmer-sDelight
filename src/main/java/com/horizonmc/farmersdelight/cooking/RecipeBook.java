@@ -49,6 +49,7 @@ public final class RecipeBook implements Listener {
                 case 13 -> openCategory(player, "cutting", 0);
                 case 15 -> openCategory(player, "crafting", 0);
                 case 22 -> openCategory(player, "heating", 0);
+                case 26 -> player.closeInventory();
                 default -> { }
             }
             return;
