@@ -11,23 +11,15 @@
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <maven.compiler.release>25</maven.compiler.release>
     <purpur.version>26.2.build.2622-stable</purpur.version>
-    <nexo.version>1.26.0</nexo.version>
     <gson.version>2.13.2</gson.version>
   </properties>
   <repositories>
     <repository><id>purpur-snapshots</id><url>https://repo.purpurmc.org/snapshots/</url></repository>
-    <repository><id>nexo-releases</id><url>https://repo.nexomc.com/releases</url></repository>
-    <repository><id>triumph-snapshots</id><url>https://repo.triumphteam.dev/snapshots</url></repository>
-    <repository><id>triumph-releases</id><url>https://repo.triumphteam.dev/releases</url></repository>
   </repositories>
   <dependencies>
     <dependency>
       <groupId>org.purpurmc.purpur</groupId><artifactId>purpur-api</artifactId>
       <version>${purpur.version}</version><scope>provided</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.nexomc</groupId><artifactId>nexo</artifactId>
-      <version>${nexo.version}</version><scope>provided</scope>
     </dependency>
     <dependency>
       <groupId>com.google.code.gson</groupId><artifactId>gson</artifactId>
