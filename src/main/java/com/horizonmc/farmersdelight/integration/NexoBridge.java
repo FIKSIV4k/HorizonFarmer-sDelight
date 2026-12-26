@@ -59,6 +59,15 @@ public final class NexoBridge {
     }
 
     public void registerItemsLoadedListener(Runnable callback) {
+        registerItemsLoadedListener(callback, false);
+    }
+
+    /**
+     * @param waitForReloadEvent true after installing/updating our external pack
+     *                           and item YAML; in that case, never treat Nexo's
+     *                           old pre-install registry as ready.
+     */
+    public void registerItemsLoadedListener(Runnable callback, boolean waitForReloadEvent) {
         Runnable once = () -> {
             if (itemsReadyCallbackFired.compareAndSet(false, true)) {
                 callback.run();
@@ -66,10 +75,10 @@ public final class NexoBridge {
         };
         register(ITEMS_LOADED_EVENT, event ->
                 Bukkit.getScheduler().runTask(plugin, once));
-        // Nexo may already have completed its asynchronous registry phase
-        // before this dependent plugin's onEnable starts. The atomic guard
-        // also prevents double recipe registration if both paths race.
-        if (areItemsAlreadyLoaded()) {
+
+        // Nexo may have loaded before this dependent plugin started. This is
+        // safe only when our Nexo item config was already installed previously.
+        if (!waitForReloadEvent && areItemsAlreadyLoaded()) {
             Bukkit.getScheduler().runTask(plugin, once);
         }
     }
