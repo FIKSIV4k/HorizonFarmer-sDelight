@@ -81,7 +81,7 @@ public final class OriginalRecipeRegistrar {
                     continue;
                 }
 
-                NamespacedKey key = recipe.getKey();
+                NamespacedKey key = key(resource);
                 if (Bukkit.addRecipe(recipe)) {
                     registeredKeys.add(key);
                     registered++;
