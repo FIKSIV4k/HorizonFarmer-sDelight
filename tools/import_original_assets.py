@@ -405,7 +405,7 @@ def main() -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.read(source_name))
 
-        generate_nexo_config(archive, names, nexo_yaml)
+        nexo_items_count = generate_nexo_config(archive, names, nexo_yaml)
         for locale in ("en_us", "ru_ru"):
             lang_path = f"assets/farmersdelight/lang/{locale}.json"
             if lang_path in names:
@@ -415,6 +415,10 @@ def main() -> None:
             "source": "Farmer's Delight 1.20.1-1.3.4",
             "source_sha256": actual,
             "asset_files": len(assets),
+            "png_textures": sum(name.endswith(".png") for name in assets),
+            "model_files": sum("/models/" in name and name.endswith(".json") for name in assets),
+            "sound_files": sum(name.endswith(".ogg") for name in assets),
+            "nexo_items": nexo_items_count,
             "recipe_files_total": len(recipe_files),
             "recipes_imported": len(index),
             "tags_imported": len(tag_files),
@@ -427,10 +431,7 @@ def main() -> None:
         )
 
     print(json.dumps(metadata, ensure_ascii=False, indent=2))
-    print("Generated Nexo item entries:", sum(
-        1 for line in nexo_yaml.read_text(encoding="utf-8").splitlines()
-        if line and not line.startswith("#") and not line.startswith(" ")
-    ))
+    print("Generated Nexo item entries:", metadata["nexo_items"])
 
 
 if __name__ == "__main__":
