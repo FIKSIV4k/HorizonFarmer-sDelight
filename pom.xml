@@ -17,6 +17,8 @@
   <repositories>
     <repository><id>purpur-snapshots</id><url>https://repo.purpurmc.org/snapshots/</url></repository>
     <repository><id>nexo-releases</id><url>https://repo.nexomc.com/releases</url></repository>
+    <repository><id>triumph-snapshots</id><url>https://repo.triumphteam.dev/snapshots</url></repository>
+    <repository><id>triumph-releases</id><url>https://repo.triumphteam.dev/releases</url></repository>
   </repositories>
   <dependencies>
     <dependency>
