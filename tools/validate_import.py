@@ -19,18 +19,49 @@ with zipfile.ZipFile(root / "fd-pack.zip") as pack:
     assert "assets/farmersdelight/sounds/block/cooking_pot/boil_soup1.ogg" in assets, "cooking sound file is missing"
     assert "assets/farmersdelight/sounds/block/cutting_board/knife1.ogg" in assets, "cutting sound file is missing"
 
+    # Every explicit Farmer's Delight model/texture reference must resolve
+    # inside the imported namespace; catch broken paths before Nexo is involved.
+    missing_references = []
+    for model_path in assets:
+        if not model_path.startswith("assets/farmersdelight/models/") or not model_path.endswith(".json"):
+            continue
+        model = json.loads(pack.read(model_path))
+        parent = model.get("parent")
+        if isinstance(parent, str) and parent.startswith("farmersdelight:"):
+            referenced = "assets/farmersdelight/models/" + parent.split(":", 1)[1] + ".json"
+            if referenced not in assets:
+                missing_references.append((model_path, parent))
+        for texture in model.get("textures", {}).values():
+            if isinstance(texture, str) and texture.startswith("farmersdelight:"):
+                referenced = "assets/farmersdelight/textures/" + texture.split(":", 1)[1] + ".png"
+                if referenced not in assets:
+                    missing_references.append((model_path, texture))
+    assert not missing_references, f"Broken original model references: {missing_references[:10]}"
+
 assert any(item["type"] == "farmersdelight:cooking" for item in index), "cooking recipes are missing"
 assert any(item["type"] == "farmersdelight:cutting" for item in index), "cutting recipes are missing"
 assert "fd_tomato:" in nexo_config, "Nexo tomato item is missing"
-assert "itemname: \"<!italic><white>Томат\"" in nexo_config, "Nexo tomato name is not Russian"
+assert 'itemname: "<!italic><white>Томат"' in nexo_config, "Nexo tomato name is not Russian"
 assert "Кухонный котёл" in nexo_config, "block-name fallback to Russian translation is missing"
 assert "  ItemModel:" in nexo_config and "    type: model" in nexo_config, "modern Nexo ItemModel definitions are missing"
-assert "Components:" in nexo_config and "food:" in nexo_config, "food components were not generated"
-assert "consumable:" in nexo_config, "consumable components were not generated"
+assert "consumable:" in nexo_config and "food:" in nexo_config, "food components were not generated"
+assert "fd_cabbages_stage0:" not in nexo_config, "internal crop-state model must not become a Nexo item"
 assert manifest["source_sha256"], "source checksum is missing"
 assert manifest["recipes_imported"] >= 100, "too few recipes were imported"
+assert manifest["nexo_items"] == 188, f"expected 188 public Nexo items, found {manifest.get('nexo_items')}"
 
-# Count and guard the expected resource pack payload.
+# Every Nexo ItemModel path must point to a real imported model JSON.
+model_references = re.findall(r"^    model: ([a-z0-9_]+:[a-z0-9_./-]+)$", nexo_config, re.MULTILINE)
+missing_models = []
+for reference in model_references:
+    namespace, model_name = reference.split(":", 1)
+    if model_name.endswith(".json"):
+        model_name = model_name[:-5]
+    path = f"assets/{namespace}/models/{model_name}.json"
+    if path not in assets:
+        missing_models.append((reference, path))
+assert not missing_models, f"Nexo model references do not resolve: {missing_models[:10]}"
+
 png_count = sum(path.endswith(".png") for path in assets)
 model_count = sum(path.startswith("assets/farmersdelight/models/") and path.endswith(".json") for path in assets)
 assert png_count >= 300, f"Expected hundreds of original textures, found {png_count}"
@@ -38,6 +69,6 @@ assert model_count >= 300, f"Expected hundreds of original models, found {model_
 
 print(
     f"Import OK: {manifest['asset_files']} source assets, {png_count} PNG textures, "
-    f"{model_count} models, {manifest['recipes_imported']} recipes, "
-    f"{manifest['tags_imported']} item-tag files."
+    f"{model_count} models, {manifest['nexo_items']} Nexo items, "
+    f"{manifest['recipes_imported']} recipes, {manifest['tags_imported']} item-tag files."
 )
