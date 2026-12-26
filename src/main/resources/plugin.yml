@@ -3,7 +3,7 @@ version: 0.1.0-SNAPSHOT
 main: com.horizonmc.farmersdelight.FarmersDelightPlugin
 api-version: '26.2'
 load: POSTWORLD
-depend:
+softdepend:
   - Nexo
 authors:
   - HorizonMC
