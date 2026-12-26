@@ -189,7 +189,7 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
     except KeyError:
         pass
 
-    def translated_name(model: str, preferred_kind: str) -> str:
+    def find_translation(model: str, preferred_kind: str) -> str | None:
         alternate_kind = "block" if preferred_kind == "item" else "item"
         keys = (
             f"{preferred_kind}.farmersdelight.{model}",
@@ -200,7 +200,13 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
                 value = dictionary.get(key)
                 if isinstance(value, str) and value.strip():
                     return value
-        return humanize(model)
+        return None
+
+    manual_russian_names = {
+        "debug_pumpkin_pie": "Тестовый тыквенный пирог",
+        "mug": "Кружка",
+        "skillet_cooking": "Приготовление на сковороде",
+    }
 
     item_models = sorted(
         name.split("/")[-1][:-5] for name in names
@@ -213,7 +219,7 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
 
     entries: dict[str, tuple[str, str, str]] = {}
     for model in item_models:
-        display = translated_name(model, "item")
+        display = find_translation(model, "item") or find_translation(model, "block") or manual_russian_names.get(model) or humanize(model)
         material = {
             "flint_knife": "STONE_SWORD",
             "iron_knife": "IRON_SWORD",
@@ -224,7 +230,7 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
         entries[f"fd_{model}"] = (display, f"farmersdelight:item/{model}", material)
 
     for model in block_models:
-        translation = translated_name(model, "block")
+        translation = find_translation(model, "block") or find_translation(model, "item")
         if translation:
             entries.setdefault(f"fd_{model}", (translation, f"farmersdelight:block/{model}", "PAPER"))
 
