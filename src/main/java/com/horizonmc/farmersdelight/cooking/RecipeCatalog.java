@@ -207,16 +207,55 @@ public final class RecipeCatalog {
             case "forge:raw_fishes/salmon" -> type == Material.SALMON;
             case "forge:raw_fishes" -> Set.of(Material.COD, Material.SALMON,
                     Material.TROPICAL_FISH, Material.PUFFERFISH).contains(type);
+            case "forge:raw_meat" -> Set.of(Material.BEEF, Material.PORKCHOP, Material.CHICKEN,
+                    Material.MUTTON, Material.RABBIT).contains(type);
             case "forge:raw_beef" -> type == Material.BEEF;
             case "forge:raw_pork" -> type == Material.PORKCHOP;
             case "forge:raw_chicken" -> type == Material.CHICKEN;
             case "forge:raw_mutton" -> type == Material.MUTTON;
+            case "forge:cooked_beef" -> type == Material.COOKED_BEEF;
+            case "forge:cooked_pork" -> type == Material.COOKED_PORKCHOP;
+            case "forge:cooked_chicken" -> type == Material.COOKED_CHICKEN;
+            case "forge:cooked_mutton" -> type == Material.COOKED_MUTTON;
+            case "forge:cooked_bacon" -> isNexo(nexoId, "fd_cooked_bacon");
+            case "forge:cooked_fishes" -> type == Material.COOKED_COD || type == Material.COOKED_SALMON;
+            case "forge:cooked_fishes/salmon" -> type == Material.COOKED_SALMON;
+            case "forge:cooked_fishes/cod" -> type == Material.COOKED_COD;
+            case "forge:cooked_eggs" -> isNexo(nexoId, "fd_fried_egg");
             case "forge:eggs" -> type == Material.EGG || type == Material.TURTLE_EGG;
             case "forge:bones" -> type == Material.BONE;
             case "forge:milk" -> type == Material.MILK_BUCKET || isNexo(nexoId, "fd_milk_bottle");
             case "forge:bread" -> type == Material.BREAD;
             case "forge:berries" -> type == Material.SWEET_BERRIES || type == Material.GLOW_BERRIES;
             case "forge:mushrooms" -> type == Material.BROWN_MUSHROOM || type == Material.RED_MUSHROOM;
+            case "forge:ingots/iron" -> type == Material.IRON_INGOT;
+            case "forge:buckets/water" -> type == Material.WATER_BUCKET;
+            case "forge:dyes/black" -> type == Material.BLACK_DYE;
+            case "forge:dyes/blue" -> type == Material.BLUE_DYE;
+            case "forge:dyes/brown" -> type == Material.BROWN_DYE;
+            case "forge:dyes/cyan" -> type == Material.CYAN_DYE;
+            case "forge:dyes/gray" -> type == Material.GRAY_DYE;
+            case "forge:dyes/green" -> type == Material.GREEN_DYE;
+            case "forge:dyes/light_blue" -> type == Material.LIGHT_BLUE_DYE;
+            case "forge:dyes/light_gray" -> type == Material.LIGHT_GRAY_DYE;
+            case "forge:dyes/lime" -> type == Material.LIME_DYE;
+            case "forge:dyes/magenta" -> type == Material.MAGENTA_DYE;
+            case "forge:dyes/orange" -> type == Material.ORANGE_DYE;
+            case "forge:dyes/pink" -> type == Material.PINK_DYE;
+            case "forge:dyes/purple" -> type == Material.PURPLE_DYE;
+            case "forge:dyes/red" -> type == Material.RED_DYE;
+            case "forge:dyes/white" -> type == Material.WHITE_DYE;
+            case "forge:dyes/yellow" -> type == Material.YELLOW_DYE;
+            case "farmersdelight:canvas_signs" -> nexoId != null && nexoId.endsWith("_canvas_sign")
+                    && !nexoId.endsWith("_hanging_canvas_sign");
+            case "farmersdelight:hanging_canvas_signs" -> nexoId != null && nexoId.endsWith("_hanging_canvas_sign");
+            case "minecraft:planks" -> type.name().endsWith("_PLANKS");
+            case "minecraft:logs" -> isLogMaterial(type);
+            case "minecraft:axes" -> type.name().endsWith("_AXE");
+            case "minecraft:hoes" -> type.name().endsWith("_HOE");
+            case "minecraft:pickaxes" -> type.name().endsWith("_PICKAXE");
+            case "minecraft:shovels" -> type.name().endsWith("_SHOVEL");
+            case "minecraft:shears" -> type == Material.SHEARS;
             case "forge:vegetables" -> vegetable(type, nexoId);
             case "forge:salad_ingredients" -> vegetable(type, nexoId)
                     || type == Material.SWEET_BERRIES || type == Material.GLOW_BERRIES;
@@ -224,6 +263,12 @@ public final class RecipeCatalog {
             case "forge:dough" -> isNexo(nexoId, "fd_wheat_dough");
             default -> id.startsWith("minecraft:") && itemMatches(id, stack);
         };
+    }
+
+    private static boolean isLogMaterial(Material type) {
+        String name = type.name();
+        return name.endsWith("_LOG") || name.endsWith("_WOOD")
+                || name.endsWith("_STEM") || name.endsWith("_HYPHAE");
     }
 
     private boolean vegetable(Material type, String nexoId) {
