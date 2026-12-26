@@ -1,6 +1,6 @@
 # Horizon Farmer's Delight
 
-Полный серверный перенос Farmer's Delight для **Purpur 26.2 / Java 25** с **обязательной зависимостью Nexo**.
+Серверный перенос Farmer's Delight для **Purpur 26.2 / Java 25**. Nexo интегрируется автоматически при наличии; без Nexo плагин запускается в ограниченном режиме.
 
 Оригинальный источник: Farmer's Delight 1.20.1-1.3.4. Лицензия MIT и исходное уведомление сохранены в [LICENSE-FARMERS-DELIGHT.txt](LICENSE-FARMERS-DELIGHT.txt).
 
