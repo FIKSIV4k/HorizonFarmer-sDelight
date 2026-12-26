@@ -15,7 +15,10 @@ from pathlib import Path
 
 EXPECTED_SHA256 = "34f03eb671ea1ca579b00c98e4541404cb96d1a292014aed9cc5eb45ad8afbce"
 VERSION_ID = "SiIpcZzM"
-VERSION_API = f"https://api.modrinth.com/v2/version/{VERSION_ID}"
+SOURCE_URL = (
+    "https://cdn.modrinth.com/data/R2OftAxM/versions/"
+    + VERSION_ID + "/FarmersDelight-1.20.1-1.3.4.jar"
+)
 USER_AGENT = "HorizonFarmersDelight/0.1 (asset import)"
 RESOURCE_ROOT = Path("src/main/resources/fd")
 SUPPORTED_TYPES = {
@@ -42,14 +45,7 @@ def sha256(path: Path) -> str:
 
 
 def download_source(destination: Path) -> None:
-    request = urllib.request.Request(VERSION_API, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(request, timeout=30) as response:
-        metadata = json.load(response)
-    files = metadata.get("files", [])
-    if not files:
-        raise RuntimeError("Modrinth hash lookup did not return a file.")
-    primary = next((entry for entry in files if entry.get("primary")), files[0])
-    request = urllib.request.Request(primary["url"], headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(SOURCE_URL, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=90) as response, destination.open("wb") as target:
         shutil.copyfileobj(response, target)
 
