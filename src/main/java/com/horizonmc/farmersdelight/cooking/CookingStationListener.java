@@ -136,8 +136,10 @@ public final class CookingStationListener implements Listener {
             if (isBusy(station)) return;
             ItemStack source = event.getCurrentItem();
             if (empty(source)) return;
+            ItemStack added = source.clone();
             if (moveToInputSlots(station, source)) {
                 event.setCurrentItem(empty(source) ? null : source);
+                playIngredientEffects(station.location, added);
                 scheduleEvaluate(station);
             }
             return;
@@ -156,6 +158,8 @@ public final class CookingStationListener implements Listener {
                 event.setCancelled(true);
                 return;
             }
+            ItemStack before = top.getItem(rawSlot);
+            scheduleIngredientFeedback(station, rawSlot, before == null ? null : before.clone());
             scheduleEvaluate(station);
             return;
         }
@@ -327,6 +331,29 @@ public final class CookingStationListener implements Listener {
                     && "fd_stove".equalsIgnoreCase(nexo.furnitureId(display))) return true;
         }
         return false;
+    }
+
+    private void scheduleIngredientFeedback(Station station, int slot, ItemStack before) {
+        Bukkit.getScheduler().runTask(plugin, () -> {
+            ItemStack after = station.inventory.getItem(slot);
+            if (empty(after)) return;
+            boolean added = empty(before) || !before.isSimilar(after)
+                    || after.getAmount() > before.getAmount();
+            if (added) playIngredientEffects(station.location, after);
+        });
+    }
+
+    private void playIngredientEffects(Location source, ItemStack item) {
+        Location center = source.clone().add(0.5, 0.9, 0.5);
+        if (plugin.getConfig().getBoolean("settings.cooking-visuals", true)) {
+            center.getWorld().spawnParticle(Particle.ITEM, center, 5,
+                    0.12, 0.08, 0.12, 0.03, item.clone());
+            center.getWorld().spawnParticle(Particle.CRIT, center, 2,
+                    0.1, 0.06, 0.1, 0.01);
+        }
+        if (plugin.getConfig().getBoolean("settings.cooking-sounds", true)) {
+            center.getWorld().playSound(center, Sound.ENTITY_ITEM_PICKUP, 0.45f, 1.35f);
+        }
     }
 
     private void playStartEffects(Location source) {
