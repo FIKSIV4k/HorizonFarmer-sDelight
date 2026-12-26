@@ -14,7 +14,8 @@ import zipfile
 from pathlib import Path
 
 EXPECTED_SHA256 = "34f03eb671ea1ca579b00c98e4541404cb96d1a292014aed9cc5eb45ad8afbce"
-VERSION_FILE_API = f"https://api.modrinth.com/v2/version_file/{EXPECTED_SHA256}?algorithm=sha256"
+VERSION_ID = "SiIpcZzM"
+VERSION_API = f"https://api.modrinth.com/v2/version/{VERSION_ID}"
 USER_AGENT = "HorizonFarmersDelight/0.1 (asset import)"
 RESOURCE_ROOT = Path("src/main/resources/fd")
 SUPPORTED_TYPES = {
@@ -41,7 +42,7 @@ def sha256(path: Path) -> str:
 
 
 def download_source(destination: Path) -> None:
-    request = urllib.request.Request(VERSION_FILE_API, headers={"User-Agent": USER_AGENT})
+    request = urllib.request.Request(VERSION_API, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(request, timeout=30) as response:
         metadata = json.load(response)
     files = metadata.get("files", [])
