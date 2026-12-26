@@ -462,7 +462,13 @@ public final class RecipeCatalog {
                     || type == Material.SWEET_BERRIES || type == Material.GLOW_BERRIES;
             case "forge:pasta" -> isNexo(nexoId, "fd_raw_pasta");
             case "forge:dough" -> isNexo(nexoId, "fd_wheat_dough");
-            default -> id.startsWith("minecraft:") && itemMatches(id, stack);
+            default -> {
+                if (id.startsWith("minecraft:")) {
+                    yield itemMatches(id, stack);
+                }
+                List<ItemStack> expanded = expandTag(id);
+                yield expanded.stream().anyMatch(candidate -> candidate.isSimilar(stack));
+            }
         };
     }
 
