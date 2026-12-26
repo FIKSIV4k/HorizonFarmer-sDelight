@@ -10,12 +10,17 @@ import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
+import java.util.Comparator;
+import java.util.stream.Stream;
 
+/**
+ * Installs Farmer's Delight as a standalone Nexo external-pack ZIP and a
+ * dedicated top-level Nexo item configuration.
+ */
 public final class ResourcePackInstaller {
     private static final String PACK_RESOURCE = "fd/fd-pack.zip";
     private static final String ITEMS_RESOURCE = "fd/fd-nexo-items.yml";
+    private static final String INSTALLER_REVISION = "nexo-external-zip-v2";
 
     private final Plugin plugin;
 
@@ -42,25 +47,40 @@ public final class ResourcePackInstaller {
 
             byte[] packBytes = packInput.readAllBytes();
             byte[] itemsBytes = itemsInput.readAllBytes();
-            String hash = sha256(packBytes) + ":" + sha256(itemsBytes);
+            String hash = INSTALLER_REVISION + ":" + sha256(packBytes) + ":" + sha256(itemsBytes);
             Path marker = plugin.getDataFolder().toPath().resolve("installed-pack.sha256");
             if (Files.exists(marker) && Files.readString(marker).trim().equals(hash)) {
                 return false;
             }
 
             Path nexoFolder = nexo.getDataFolder().toPath();
-            Path externalPack = nexoFolder.resolve("pack/external_packs/HorizonFarmersDelight");
-            Files.createDirectories(externalPack);
-            extractZip(packBytes, externalPack);
+            Path externalPacks = nexoFolder.resolve("pack/external_packs");
+            Files.createDirectories(externalPacks);
 
-            Path itemConfig = nexoFolder.resolve("items/HorizonFarmersDelight/fd_items.yml");
+            // Nexo explicitly supports full .zip packs in external_packs.
+            // Replace the previous extracted-directory install to ensure the
+            // resource pack scanner discovers the pack as one complete unit.
+            Path oldDirectoryPack = externalPacks.resolve("HorizonFarmersDelight");
+            deleteRecursively(oldDirectoryPack);
+            Path externalPackZip = externalPacks.resolve("HorizonFarmersDelight.zip");
+            Files.write(externalPackZip, packBytes);
+
+            // Keep the generated item config as a single file directly under
+            // Nexo/items so it is picked up by the normal item-config scanner.
+            Path oldNestedItems = nexoFolder.resolve("items/HorizonFarmersDelight");
+            deleteRecursively(oldNestedItems);
+            Path itemConfig = nexoFolder.resolve("items/fd_farmers_delight.yml");
             Files.createDirectories(itemConfig.getParent());
             Files.write(itemConfig, itemsBytes);
 
             Files.createDirectories(marker.getParent());
             Files.writeString(marker, hash);
-            plugin.getLogger().info("Installed original Farmer's Delight assets and "
-                    + "generated Nexo items into " + nexoFolder + ".");
+
+            plugin.getLogger().info("Installed Farmer's Delight external pack: "
+                    + externalPackZip.toAbsolutePath());
+            plugin.getLogger().info("Installed " + countItems(itemsBytes)
+                    + " generated Nexo item definitions: " + itemConfig.toAbsolutePath());
+            plugin.getLogger().info("The imported pack contains its own assets/farmersdelight namespace.");
             return true;
         } catch (IOException | NoSuchAlgorithmException exception) {
             plugin.getLogger().severe("Could not install Farmer's Delight pack: " + exception.getMessage());
@@ -68,23 +88,27 @@ public final class ResourcePackInstaller {
         }
     }
 
-    private static void extractZip(byte[] bytes, Path destination) throws IOException {
-        try (ZipInputStream zip = new ZipInputStream(new java.io.ByteArrayInputStream(bytes))) {
-            ZipEntry entry;
-            while ((entry = zip.getNextEntry()) != null) {
-                Path target = destination.resolve(entry.getName()).normalize();
-                if (!target.startsWith(destination.normalize())) {
-                    throw new IOException("Unsafe zip entry: " + entry.getName());
-                }
-                if (entry.isDirectory()) {
-                    Files.createDirectories(target);
-                } else {
-                    Files.createDirectories(target.getParent());
-                    Files.copy(zip, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-                }
-                zip.closeEntry();
+    private static void deleteRecursively(Path path) throws IOException {
+        if (!Files.exists(path)) {
+            return;
+        }
+        try (Stream<Path> paths = Files.walk(path)) {
+            for (Path entry : paths.sorted(Comparator.reverseOrder()).toList()) {
+                Files.deleteIfExists(entry);
             }
         }
+    }
+
+    private static int countItems(byte[] yamlBytes) {
+        String yaml = new String(yamlBytes, java.nio.charset.StandardCharsets.UTF_8);
+        int count = 0;
+        for (String line : yaml.split("\\R")) {
+            if (!line.isEmpty() && !Character.isWhitespace(line.charAt(0))
+                    && !line.startsWith("#") && line.endsWith(":")) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private static String sha256(byte[] input) throws NoSuchAlgorithmException {
