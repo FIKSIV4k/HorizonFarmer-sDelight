@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Import the exact Farmer's Delight 1.20.1-1.3.4 assets/data into the plugin build.
 
-The source is pinned by Modrinth version ID and SHA-256. A local JAR can be
-provided with --jar to avoid downloading it.
+The upstream JAR is pinned by SHA-256. A local JAR can be provided with --jar.
 """
 from __future__ import annotations
 
@@ -14,19 +13,15 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-VERSION_ID = "SiIpcZzM"
 EXPECTED_SHA256 = "34f03eb671ea1ca579b00c98e4541404cb96d1a292014aed9cc5eb45ad8afbce"
-VERSION_API = f"https://api.modrinth.com/v2/version/{VERSION_ID}"
+VERSION_FILE_API = f"https://api.modrinth.com/v2/version_file/{EXPECTED_SHA256}?algorithm=sha256"
+USER_AGENT = "HorizonFarmersDelight/0.1 (asset import)"
 RESOURCE_ROOT = Path("src/main/resources/fd")
 SUPPORTED_TYPES = {
-    "farmersdelight:cooking",
-    "farmersdelight:cutting",
-    "minecraft:crafting_shaped",
-    "minecraft:crafting_shapeless",
-    "minecraft:smelting",
-    "minecraft:smoking",
-    "minecraft:campfire_cooking",
-    "minecraft:blasting",
+    "farmersdelight:cooking", "farmersdelight:cutting",
+    "minecraft:crafting_shaped", "minecraft:crafting_shapeless",
+    "minecraft:smelting", "minecraft:smoking",
+    "minecraft:campfire_cooking", "minecraft:blasting",
 }
 STATION_FURNITURE = {"cooking_pot", "cutting_board", "stove"}
 PLANT_BLOCKS = {
@@ -46,14 +41,15 @@ def sha256(path: Path) -> str:
 
 
 def download_source(destination: Path) -> None:
-    with urllib.request.urlopen(VERSION_API, timeout=30) as response:
+    request = urllib.request.Request(VERSION_FILE_API, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=30) as response:
         metadata = json.load(response)
     files = metadata.get("files", [])
     if not files:
-        raise RuntimeError("Modrinth version metadata did not contain a downloadable file.")
-    primary = next((f for f in files if f.get("primary")), files[0])
-    request = urllib.request.Request(primary["url"], headers={"User-Agent": "HorizonFarmersDelight/0.1"})
-    with urllib.request.urlopen(request, timeout=60) as response, destination.open("wb") as target:
+        raise RuntimeError("Modrinth hash lookup did not return a file.")
+    primary = next((entry for entry in files if entry.get("primary")), files[0])
+    request = urllib.request.Request(primary["url"], headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=90) as response, destination.open("wb") as target:
         shutil.copyfileobj(response, target)
 
 
@@ -73,35 +69,33 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
         pass
 
     item_models = sorted(
-        n.split("/")[-1][:-5] for n in names
-        if n.startswith("assets/farmersdelight/models/item/") and n.endswith(".json")
+        name.split("/")[-1][:-5] for name in names
+        if name.startswith("assets/farmersdelight/models/item/") and name.endswith(".json")
     )
     block_models = sorted(
-        n.split("/")[-1][:-5] for n in names
-        if n.startswith("assets/farmersdelight/models/block/") and n.endswith(".json")
+        name.split("/")[-1][:-5] for name in names
+        if name.startswith("assets/farmersdelight/models/block/") and name.endswith(".json")
     )
 
     entries: dict[str, tuple[str, str, str]] = {}
     for model in item_models:
-        key = f"item.farmersdelight.{model}"
-        display = translations.get(key, humanize(model))
-        material = "IRON_SWORD" if model in {"iron_knife", "golden_knife", "diamond_knife", "netherite_knife"} else (
-            "STONE_SWORD" if model == "flint_knife" else "PAPER"
-        )
+        display = translations.get(f"item.farmersdelight.{model}", humanize(model))
+        material = "IRON_SWORD" if model in {
+            "iron_knife", "golden_knife", "diamond_knife", "netherite_knife"
+        } else ("STONE_SWORD" if model == "flint_knife" else "PAPER")
         entries[f"fd_{model}"] = (display, f"farmersdelight:item/{model}", material)
 
     for model in block_models:
-        key = f"block.farmersdelight.{model}"
-        if key not in translations:
-            continue
-        display = translations[key]
-        entries.setdefault(f"fd_{model}", (display, f"farmersdelight:block/{model}", "PAPER"))
+        translation = translations.get(f"block.farmersdelight.{model}")
+        if translation:
+            entries.setdefault(f"fd_{model}", (translation, f"farmersdelight:block/{model}", "PAPER"))
 
     lines = [
         "# Generated from Farmer's Delight 1.20.1-1.3.4. Do not edit by hand.",
         "# Nexo owns item IDs and resource-pack model registration.",
     ]
     for item_id, (display, model, material) in sorted(entries.items()):
+        short_id = item_id.removeprefix("fd_")
         lines += [
             f"{item_id}:",
             f"  itemname: {yaml_quote('<!italic><white>' + display)}",
@@ -109,7 +103,6 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
             "  Pack:",
             f"    model: {model}",
         ]
-        short_id = item_id.removeprefix("fd_")
         if short_id in STATION_FURNITURE or short_id.endswith("_cabinet") or short_id in {
             "bamboo_basket", "canvas_rug", "tatami", "full_tatami_mat", "half_tatami_mat",
             "hanging_canvas_sign", "wall_hanging_canvas_sign",
@@ -170,9 +163,7 @@ def main() -> None:
 
     actual = sha256(jar_path)
     if actual != EXPECTED_SHA256:
-        raise SystemExit(
-            "Source JAR SHA-256 mismatch. Expected " + EXPECTED_SHA256 + ", got " + actual
-        )
+        raise SystemExit(f"Source JAR SHA-256 mismatch: expected {EXPECTED_SHA256}, got {actual}")
 
     args.output.mkdir(parents=True, exist_ok=True)
     pack_zip = args.output / "fd-pack.zip"
@@ -185,17 +176,16 @@ def main() -> None:
     index = []
     with zipfile.ZipFile(jar_path) as archive:
         names = archive.namelist()
-        assets = [n for n in names if n.startswith("assets/farmersdelight/") and not n.endswith("/")]
+        assets = [name for name in names if name.startswith("assets/farmersdelight/") and not name.endswith("/")]
         if not assets:
             raise RuntimeError("No Farmer's Delight assets found in source JAR.")
-
         with zipfile.ZipFile(pack_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as pack:
             for name in assets:
                 pack.writestr(name, archive.read(name))
 
         recipe_files = [
-            n for n in names
-            if n.startswith("data/farmersdelight/recipes/") and n.endswith(".json")
+            name for name in names
+            if name.startswith("data/farmersdelight/recipes/") and name.endswith(".json")
         ]
         for source_name in recipe_files:
             data = json.loads(archive.read(source_name))
@@ -212,8 +202,8 @@ def main() -> None:
         if tags_root.exists():
             shutil.rmtree(tags_root)
         tag_files = [
-            n for n in names
-            if n.startswith("data/farmersdelight/tags/items/") and n.endswith(".json")
+            name for name in names
+            if name.startswith("data/farmersdelight/tags/items/") and name.endswith(".json")
         ]
         for source_name in tag_files:
             relative = source_name.split("data/farmersdelight/tags/items/", 1)[1]
@@ -222,11 +212,10 @@ def main() -> None:
             target.write_bytes(archive.read(source_name))
 
         generate_nexo_config(archive, names, nexo_yaml)
-
         for locale in ("en_us", "ru_ru"):
-            source = f"assets/farmersdelight/lang/{locale}.json"
-            if source in names:
-                (args.output / f"{locale}.json").write_bytes(archive.read(source))
+            lang_path = f"assets/farmersdelight/lang/{locale}.json"
+            if lang_path in names:
+                (args.output / f"{locale}.json").write_bytes(archive.read(lang_path))
 
         metadata = {
             "source": "Farmer's Delight 1.20.1-1.3.4",
@@ -236,7 +225,7 @@ def main() -> None:
             "recipes_imported": len(index),
             "tags_imported": len(tag_files),
         }
-        (args.output / "recipes" / "index.json").write_text(
+        (recipes_root / "index.json").write_text(
             json.dumps(index, ensure_ascii=False, indent=2), encoding="utf-8"
         )
         (args.output / "import-manifest.json").write_text(
@@ -244,7 +233,10 @@ def main() -> None:
         )
 
     print(json.dumps(metadata, ensure_ascii=False, indent=2))
-    print("Generated Nexo items:", sum(1 for line in nexo_yaml.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#") and not line.startswith(" ")))
+    print("Generated Nexo item entries:", sum(
+        1 for line in nexo_yaml.read_text(encoding="utf-8").splitlines()
+        if line and not line.startswith("#") and not line.startswith(" ")
+    ))
 
 
 if __name__ == "__main__":
