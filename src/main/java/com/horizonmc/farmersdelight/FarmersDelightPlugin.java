@@ -2,6 +2,7 @@ package com.horizonmc.farmersdelight;
 
 import com.horizonmc.farmersdelight.cooking.CookingStationListener;
 import com.horizonmc.farmersdelight.cooking.RecipeCatalog;
+import com.horizonmc.farmersdelight.cooking.OriginalRecipeRegistrar;
 import com.horizonmc.farmersdelight.integration.NexoBridge;
 import com.horizonmc.farmersdelight.food.NourishmentListener;
 import com.horizonmc.farmersdelight.pack.ResourcePackInstaller;
@@ -18,6 +19,7 @@ public final class FarmersDelightPlugin extends JavaPlugin {
     private NexoBridge nexo;
     private RecipeCatalog recipes;
     private CookingStationListener cookingStations;
+    private OriginalRecipeRegistrar originalRecipes;
     private volatile boolean itemsReady;
 
     @Override
@@ -54,6 +56,8 @@ public final class FarmersDelightPlugin extends JavaPlugin {
             itemsReady = true;
             recipes.load();
             if (recipes.isLoaded()) {
+                originalRecipes = new OriginalRecipeRegistrar(this, recipes);
+                originalRecipes.registerAll();
                 cookingStations.loadStoredStations();
             }
             getLogger().info("Nexo items are ready. Loaded " + recipes.cookingCount()
@@ -73,6 +77,9 @@ public final class FarmersDelightPlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        if (originalRecipes != null) {
+            originalRecipes.unregisterAll();
+        }
         if (cookingStations != null) {
             cookingStations.shutdown();
         }
