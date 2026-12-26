@@ -89,11 +89,11 @@ public final class RecipeCatalog {
         return null;
     }
 
-    public void consumeIngredients(CookingRecipe recipe, Inventory inventory) {
+    public boolean consumeIngredients(CookingRecipe recipe, Inventory inventory) {
         int[] consumed = allocateIngredients(recipe.ingredients(), inventory);
         if (consumed == null) {
             plugin.getLogger().warning("Cooking ingredients changed before completion for recipe " + recipe.id());
-            return;
+            return false;
         }
         for (int i = 0; i < POT_SLOTS.length; i++) {
             if (consumed[i] == 0) continue;
@@ -106,6 +106,7 @@ public final class RecipeCatalog {
                 inventory.setItem(slot, stack);
             }
         }
+        return true;
     }
 
     public ItemStack createItem(String namespacedId, int amount) {
