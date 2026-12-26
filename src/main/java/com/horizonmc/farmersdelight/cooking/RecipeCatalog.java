@@ -126,6 +126,135 @@ public final class RecipeCatalog {
         return result;
     }
 
+    /**
+     * Expands the subset of common vanilla/Forge tags used by the original
+     * Farmer's Delight recipes into concrete server-side choices.
+     */
+    public List<ItemStack> expandTag(String tag) {
+        List<ItemStack> items = new ArrayList<>();
+        if (tag == null) return items;
+        switch (tag.toLowerCase(Locale.ROOT)) {
+            case "forge:crops/cabbage" -> addNexo(items, "fd_cabbage", "fd_cabbage_leaf");
+            case "forge:crops/tomato" -> addNexo(items, "fd_tomato");
+            case "forge:crops/onion" -> addNexo(items, "fd_onion");
+            case "forge:crops/rice" -> addNexo(items, "fd_rice", "fd_rice_panicle");
+            case "forge:crops/carrot" -> addMaterial(items, Material.CARROT);
+            case "forge:crops/potato" -> addMaterial(items, Material.POTATO);
+            case "forge:crops/beetroot" -> addMaterial(items, Material.BEETROOT);
+            case "forge:crops/wheat" -> addMaterial(items, Material.WHEAT);
+            case "forge:eggs" -> addMaterial(items, Material.EGG);
+            case "forge:cooked_eggs" -> addNexo(items, "fd_fried_egg");
+            case "forge:raw_beef" -> addMaterial(items, Material.BEEF);
+            case "forge:raw_pork" -> addMaterial(items, Material.PORKCHOP);
+            case "forge:raw_chicken" -> addMaterial(items, Material.CHICKEN);
+            case "forge:raw_mutton" -> addMaterial(items, Material.MUTTON);
+            case "forge:raw_meat" -> addMaterial(items, Material.BEEF, Material.PORKCHOP,
+                    Material.CHICKEN, Material.MUTTON, Material.RABBIT);
+            case "forge:cooked_beef" -> addMaterial(items, Material.COOKED_BEEF);
+            case "forge:cooked_pork" -> addMaterial(items, Material.COOKED_PORKCHOP);
+            case "forge:cooked_chicken" -> addMaterial(items, Material.COOKED_CHICKEN);
+            case "forge:cooked_mutton" -> addMaterial(items, Material.COOKED_MUTTON);
+            case "forge:cooked_bacon" -> addNexo(items, "fd_cooked_bacon");
+            case "forge:cooked_fishes" -> addMaterial(items, Material.COOKED_COD, Material.COOKED_SALMON);
+            case "forge:cooked_fishes/salmon" -> addMaterial(items, Material.COOKED_SALMON);
+            case "forge:cooked_fishes/cod" -> addMaterial(items, Material.COOKED_COD);
+            case "forge:raw_fishes" -> addMaterial(items, Material.COD, Material.SALMON,
+                    Material.TROPICAL_FISH, Material.PUFFERFISH);
+            case "forge:raw_fishes/cod" -> addMaterial(items, Material.COD);
+            case "forge:raw_fishes/salmon" -> addMaterial(items, Material.SALMON);
+            case "forge:milk" -> {
+                addMaterial(items, Material.MILK_BUCKET);
+                addNexo(items, "fd_milk_bottle");
+            }
+            case "forge:bread" -> addMaterial(items, Material.BREAD);
+            case "forge:bones" -> addMaterial(items, Material.BONE);
+            case "forge:berries" -> addMaterial(items, Material.SWEET_BERRIES, Material.GLOW_BERRIES);
+            case "forge:mushrooms" -> addMaterial(items, Material.BROWN_MUSHROOM, Material.RED_MUSHROOM);
+            case "forge:pasta" -> addNexo(items, "fd_raw_pasta");
+            case "forge:dough" -> addNexo(items, "fd_wheat_dough");
+            case "forge:vegetables" -> {
+                addMaterial(items, Material.CARROT, Material.POTATO, Material.BEETROOT);
+                addNexo(items, "fd_cabbage", "fd_cabbage_leaf", "fd_tomato", "fd_onion");
+            }
+            case "forge:salad_ingredients" -> {
+                addMaterial(items, Material.CARROT, Material.POTATO, Material.BEETROOT,
+                        Material.SWEET_BERRIES, Material.GLOW_BERRIES);
+                addNexo(items, "fd_cabbage", "fd_cabbage_leaf", "fd_tomato", "fd_onion");
+            }
+            case "forge:ingots/iron" -> addMaterial(items, Material.IRON_INGOT);
+            case "forge:buckets/water" -> addMaterial(items, Material.WATER_BUCKET);
+            case "forge:tools/knives", "farmersdelight:tools/knives" ->
+                    addNexo(items, "fd_flint_knife", "fd_iron_knife", "fd_golden_knife",
+                            "fd_diamond_knife", "fd_netherite_knife");
+            case "farmersdelight:canvas_signs" -> addNexo(items,
+                    "fd_canvas_sign", "fd_black_canvas_sign", "fd_blue_canvas_sign",
+                    "fd_brown_canvas_sign", "fd_cyan_canvas_sign", "fd_gray_canvas_sign",
+                    "fd_green_canvas_sign", "fd_light_blue_canvas_sign", "fd_light_gray_canvas_sign",
+                    "fd_lime_canvas_sign", "fd_magenta_canvas_sign", "fd_orange_canvas_sign",
+                    "fd_pink_canvas_sign", "fd_purple_canvas_sign", "fd_red_canvas_sign",
+                    "fd_white_canvas_sign", "fd_yellow_canvas_sign");
+            case "farmersdelight:hanging_canvas_signs" -> addNexo(items,
+                    "fd_hanging_canvas_sign", "fd_black_hanging_canvas_sign",
+                    "fd_blue_hanging_canvas_sign", "fd_brown_hanging_canvas_sign",
+                    "fd_cyan_hanging_canvas_sign", "fd_gray_hanging_canvas_sign",
+                    "fd_green_hanging_canvas_sign", "fd_light_blue_hanging_canvas_sign",
+                    "fd_light_gray_hanging_canvas_sign", "fd_lime_hanging_canvas_sign",
+                    "fd_magenta_hanging_canvas_sign", "fd_orange_hanging_canvas_sign",
+                    "fd_pink_hanging_canvas_sign", "fd_purple_hanging_canvas_sign",
+                    "fd_red_hanging_canvas_sign", "fd_white_hanging_canvas_sign",
+                    "fd_yellow_hanging_canvas_sign");
+            case "minecraft:planks" -> addMaterialsBySuffix(items, "_PLANKS");
+            case "minecraft:logs" -> addMaterialsBySuffix(items, "_LOG", "_WOOD", "_STEM", "_HYPHAE");
+            case "minecraft:axes" -> addMaterialsBySuffix(items, "_AXE");
+            case "minecraft:hoes" -> addMaterialsBySuffix(items, "_HOE");
+            case "minecraft:pickaxes" -> addMaterialsBySuffix(items, "_PICKAXE");
+            case "minecraft:shovels" -> addMaterialsBySuffix(items, "_SHOVEL");
+            case "minecraft:shears", "forge:shears" -> addMaterial(items, Material.SHEARS);
+            case "minecraft:stone_tool_materials" -> addMaterial(items, Material.COBBLESTONE,
+                    Material.COBBLED_DEEPSLATE, Material.BLACKSTONE);
+            default -> {
+                if (tag.startsWith("forge:dyes/")) {
+                    String color = tag.substring("forge:dyes/".length()).toUpperCase(Locale.ROOT);
+                    Material dye = Material.matchMaterial(color + "_DYE");
+                    if (dye != null) addMaterial(items, dye);
+                }
+            }
+        }
+        return items;
+    }
+
+    private void addNexo(List<ItemStack> target, String... ids) {
+        for (String id : ids) {
+            ItemStack item = nexo.createItem(id);
+            if (item != null) addUnique(target, item);
+        }
+    }
+
+    private static void addMaterial(List<ItemStack> target, Material... materials) {
+        for (Material material : materials) {
+            if (material != null && material.isItem()) addUnique(target, new ItemStack(material));
+        }
+    }
+
+    private static void addMaterialsBySuffix(List<ItemStack> target, String... suffixes) {
+        for (Material material : Material.values()) {
+            if (!material.isItem()) continue;
+            for (String suffix : suffixes) {
+                if (material.name().endsWith(suffix)) {
+                    addUnique(target, new ItemStack(material));
+                    break;
+                }
+            }
+        }
+    }
+
+    private static void addUnique(List<ItemStack> target, ItemStack candidate) {
+        for (ItemStack existing : target) {
+            if (existing.isSimilar(candidate)) return;
+        }
+        target.add(candidate);
+    }
+
     public int cookingCount() { return cookingRecipes.size(); }
     public int cuttingCount() { return cuttingRecipes.size(); }
     public boolean isLoaded() { return loaded; }
