@@ -7,43 +7,57 @@ import org.bukkit.event.Event;
 import org.bukkit.event.EventExecutor;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 
 import java.lang.reflect.Method;
+import java.util.HashSet;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
+/** Reflection boundary around Nexo's public 1.x API for patched server builds. */
 public final class NexoBridge {
     private static final String ITEMS_API = "com.nexomc.nexo.api.NexoItems";
+    private static final String FURNITURE_API = "com.nexomc.nexo.api.NexoFurniture";
     private static final String ITEMS_LOADED_EVENT = "com.nexomc.nexo.api.events.NexoItemsLoadedEvent";
     private static final String FURNITURE_INTERACT_EVENT =
             "com.nexomc.nexo.api.events.furniture.NexoFurnitureInteractEvent";
 
     private final Plugin plugin;
     private final Listener listener = new Listener() {};
+    private final Set<String> registeredEvents = new HashSet<>();
     private Method createItem;
     private Method idFromItem;
-    private boolean registered;
+    private Method itemNames;
+    private Method furnitureMechanic;
 
     public NexoBridge(Plugin plugin) {
         this.plugin = plugin;
         try {
-            Class<?> api = Class.forName(ITEMS_API);
-            createItem = api.getMethod("createItem", String.class);
-            idFromItem = api.getMethod("idFromItem", ItemStack.class);
+            Class<?> items = Class.forName(ITEMS_API);
+            createItem = items.getMethod("createItem", String.class);
+            idFromItem = items.getMethod("idFromItem", ItemStack.class);
+            itemNames = items.getMethod("itemNames");
+            Class<?> furniture = Class.forName(FURNITURE_API);
+            for (Method method : furniture.getMethods()) {
+                if (method.getName().equals("furnitureMechanic")
+                        && method.getParameterCount() == 1
+                        && method.getParameterTypes()[0].isAssignableFrom(ItemDisplay.class)) {
+                    furnitureMechanic = method;
+                    break;
+                }
+            }
         } catch (ReflectiveOperationException exception) {
             plugin.getLogger().log(Level.SEVERE,
-                    "Nexo API is missing or incompatible. Expected NexoItems.createItem/idFromItem.", exception);
+                    "Nexo API is missing or incompatible. Expected NexoItems and NexoFurniture public APIs.",
+                    exception);
         }
     }
 
     public void registerItemsLoadedListener(Runnable callback) {
-        register(ITEMS_LOADED_EVENT, event ->
-                Bukkit.getScheduler().runTask(plugin, callback));
+        register(ITEMS_LOADED_EVENT, event -> Bukkit.getScheduler().runTask(plugin, callback));
         if (areItemsAlreadyLoaded()) {
             Bukkit.getScheduler().runTask(plugin, callback);
         }
@@ -52,28 +66,29 @@ public final class NexoBridge {
     public void registerFurnitureListener(Consumer<FurnitureInteraction> callback) {
         register(FURNITURE_INTERACT_EVENT, event -> {
             try {
-                Class<?> type = event.getClass();
-                Player player = (Player) type.getMethod("getPlayer").invoke(event);
-                ItemDisplay display = (ItemDisplay) type.getMethod("getBaseEntity").invoke(event);
-                ItemStack hand = (ItemStack) type.getMethod("getItemInHand").invoke(event);
+                Class<?> eventType = event.getClass();
+                Player player = (Player) eventType.getMethod("getPlayer").invoke(event);
+                ItemDisplay display = (ItemDisplay) eventType.getMethod("getBaseEntity").invoke(event);
+                ItemStack hand = (ItemStack) eventType.getMethod("getItemInHand").invoke(event);
+                Object mechanic = eventType.getMethod("getMechanic").invoke(event);
+                String itemId = (String) mechanic.getClass().getMethod("getItemID").invoke(mechanic);
                 Runnable cancel = () -> {
                     try {
-                        type.getMethod("setCancelled", boolean.class).invoke(event, true);
+                        eventType.getMethod("setCancelled", boolean.class).invoke(event, true);
                     } catch (ReflectiveOperationException exception) {
                         plugin.getLogger().log(Level.FINE, "Could not cancel Nexo furniture interaction.", exception);
                     }
                 };
-                callback.accept(new FurnitureInteraction(player, display, hand, cancel));
+                callback.accept(new FurnitureInteraction(player, display, hand, itemId, cancel));
             } catch (ReflectiveOperationException | ClassCastException exception) {
-                plugin.getLogger().log(Level.WARNING, "Could not read Nexo furniture interaction.", exception);
+                plugin.getLogger().log(Level.WARNING,
+                        "Could not read the Nexo furniture interaction event. Check Nexo compatibility.", exception);
             }
         });
     }
 
     public ItemStack createItem(String id) {
-        if (createItem == null || id == null) {
-            return null;
-        }
+        if (createItem == null || id == null) return null;
         try {
             Object value = createItem.invoke(null, id);
             return value instanceof ItemStack item ? item : null;
@@ -84,9 +99,7 @@ public final class NexoBridge {
     }
 
     public String idFromItem(ItemStack item) {
-        if (idFromItem == null || item == null || item.getType().isAir()) {
-            return null;
-        }
+        if (idFromItem == null || item == null || item.getType().isAir()) return null;
         try {
             Object value = idFromItem.invoke(null, item);
             return value instanceof String id ? id : null;
@@ -96,28 +109,42 @@ public final class NexoBridge {
         }
     }
 
+    public String furnitureId(ItemDisplay display) {
+        if (furnitureMechanic == null || display == null) return null;
+        try {
+            Object mechanic = furnitureMechanic.invoke(null, display);
+            return mechanic == null ? null
+                    : (String) mechanic.getClass().getMethod("getItemID").invoke(mechanic);
+        } catch (ReflectiveOperationException exception) {
+            plugin.getLogger().log(Level.FINE, "Could not identify Nexo furniture.", exception);
+            return null;
+        }
+    }
+
+    public boolean isItemsReady() {
+        return areItemsAlreadyLoaded();
+    }
+
     public void unregisterListeners() {
         PluginManager manager = Bukkit.getPluginManager();
         manager.unregisterEvents(listener);
-        registered = false;
+        registeredEvents.clear();
     }
 
     private boolean areItemsAlreadyLoaded() {
+        if (itemNames == null) return false;
         try {
-            Class<?> api = Class.forName(ITEMS_API);
-            Method itemNames = api.getMethod("itemNames");
             Object value = itemNames.invoke(null);
             return value instanceof Set<?> set && !set.isEmpty();
         } catch (ReflectiveOperationException exception) {
+            plugin.getLogger().log(Level.FINE, "Could not query Nexo item registry.", exception);
             return false;
         }
     }
 
     @SuppressWarnings("unchecked")
     private void register(String eventClassName, Consumer<Event> callback) {
-        if (registered && eventClassName.equals(FURNITURE_INTERACT_EVENT)) {
-            return;
-        }
+        if (!registeredEvents.add(eventClassName)) return;
         try {
             Class<?> raw = Class.forName(eventClassName);
             if (!Event.class.isAssignableFrom(raw)) {
@@ -127,14 +154,16 @@ public final class NexoBridge {
             EventExecutor executor = (ignored, event) -> callback.accept(event);
             Bukkit.getPluginManager().registerEvent(eventType, listener, EventPriority.HIGHEST,
                     executor, plugin, true);
-            if (eventClassName.equals(FURNITURE_INTERACT_EVENT)) {
-                registered = true;
-            }
         } catch (ReflectiveOperationException | IllegalArgumentException exception) {
+            registeredEvents.remove(eventClassName);
             plugin.getLogger().log(Level.SEVERE,
-                    "Failed to register Nexo event " + eventClassName + ". Check the installed Nexo API.", exception);
+                    "Failed to register Nexo event " + eventClassName + ". Check the installed Nexo API.",
+                    exception);
         }
     }
 
-    public record FurnitureInteraction(Player player, ItemDisplay display, ItemStack itemInHand, Runnable cancel) {}
+    public record FurnitureInteraction(Player player, ItemDisplay display, ItemStack itemInHand,
+                                       String itemId, Runnable cancelAction) {
+        public void cancel() { cancelAction.run(); }
+    }
 }
