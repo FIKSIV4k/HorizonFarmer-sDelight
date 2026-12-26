@@ -90,15 +90,10 @@ public final class RecipeCatalog {
     }
 
     public void consumeIngredients(CookingRecipe recipe, Inventory inventory) {
-        int[] consumed = new int[POT_SLOTS.length];
-        for (Ingredient ingredient : recipe.ingredients()) {
-            for (int i = 0; i < POT_SLOTS.length; i++) {
-                ItemStack stack = inventory.getItem(POT_SLOTS[i]);
-                if (!empty(stack) && consumed[i] < stack.getAmount() && matches(ingredient, stack)) {
-                    consumed[i]++;
-                    break;
-                }
-            }
+        int[] consumed = allocateIngredients(recipe.ingredients(), inventory);
+        if (consumed == null) {
+            plugin.getLogger().warning("Cooking ingredients changed before completion for recipe " + recipe.id());
+            return;
         }
         for (int i = 0; i < POT_SLOTS.length; i++) {
             if (consumed[i] == 0) continue;
@@ -135,26 +130,41 @@ public final class RecipeCatalog {
     public boolean isLoaded() { return loaded; }
 
     private boolean matchesSlots(List<Ingredient> ingredients, Inventory inventory) {
-        int[] used = new int[POT_SLOTS.length];
+        return allocateIngredients(ingredients, inventory) != null;
+    }
+
+    /**
+     * Finds an exact assignment with backtracking. This matters when an early
+     * ingredient can match both an item and a tag, while a later ingredient can
+     * match only one of those choices.
+     */
+    private int[] allocateIngredients(List<Ingredient> ingredients, Inventory inventory) {
         int total = 0;
-        for (int i = 0; i < POT_SLOTS.length; i++) {
-            ItemStack stack = inventory.getItem(POT_SLOTS[i]);
+        for (int slot : POT_SLOTS) {
+            ItemStack stack = inventory.getItem(slot);
             if (!empty(stack)) total += stack.getAmount();
         }
-        if (total != ingredients.size()) return false;
-        for (Ingredient ingredient : ingredients) {
-            boolean found = false;
-            for (int i = 0; i < POT_SLOTS.length; i++) {
-                ItemStack stack = inventory.getItem(POT_SLOTS[i]);
-                if (!empty(stack) && used[i] < stack.getAmount() && matches(ingredient, stack)) {
-                    used[i]++;
-                    found = true;
-                    break;
-                }
-            }
-            if (!found) return false;
+        if (total != ingredients.size()) return null;
+
+        int[] used = new int[POT_SLOTS.length];
+        return allocateIngredientAt(ingredients, inventory, 0, used) ? used : null;
+    }
+
+    private boolean allocateIngredientAt(List<Ingredient> ingredients, Inventory inventory,
+                                         int ingredientIndex, int[] used) {
+        if (ingredientIndex >= ingredients.size()) return true;
+        Ingredient ingredient = ingredients.get(ingredientIndex);
+
+        for (int slotIndex = 0; slotIndex < POT_SLOTS.length; slotIndex++) {
+            ItemStack stack = inventory.getItem(POT_SLOTS[slotIndex]);
+            if (empty(stack) || used[slotIndex] >= stack.getAmount()
+                    || !matches(ingredient, stack)) continue;
+
+            used[slotIndex]++;
+            if (allocateIngredientAt(ingredients, inventory, ingredientIndex + 1, used)) return true;
+            used[slotIndex]--;
         }
-        return true;
+        return false;
     }
 
     private boolean matches(Ingredient ingredient, ItemStack stack) {
