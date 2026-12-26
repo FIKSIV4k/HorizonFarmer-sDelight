@@ -238,18 +238,25 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
         "# Generated from Farmer's Delight 1.20.1-1.3.4. Do not edit by hand.",
         "# Nexo owns item IDs and resource-pack model registration.",
     ]
+    # A physical recipe-book item is part of the player-facing feature set.
+    # It deliberately uses the vanilla book icon and does not need another texture.
+    entries["fd_recipe_book"] = ("Кулинарная книга", None, "BOOK")
+
     for item_id, (display, model, material) in sorted(entries.items()):
         short_id = item_id.removeprefix("fd_")
         lines += [
             f"{item_id}:",
             f"  itemname: {yaml_quote('<!italic><white>' + display)}",
             f"  material: {material}",
+        ]
+        if model:
             # Use Minecraft's modern ItemModel component directly (1.21.4+ / 26.2).
             # The referenced source model remains in assets/farmersdelight/models/...
-            "  ItemModel:",
-            "    type: model",
-            f"    model: {model}",
-        ]
+            lines += [
+                "  ItemModel:",
+                "    type: model",
+                f"    model: {model}",
+            ]
         if short_id in FOOD_STATS:
             nutrition, saturation_modifier, always_eat, fast = FOOD_STATS[short_id]
             lines += [
@@ -339,7 +346,304 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
             ]
         lines.append("")
     output.write_text("\n".join(lines), encoding="utf-8")
-    return len(entries)
+    return len(entries), entries
+
+
+def yaml_scalar(value: str) -> str:
+    """Quote every CraftEngine string so tags, colons and MiniMessage stay unambiguous."""
+    return json.dumps(value, ensure_ascii=False)
+
+
+def generate_craftengine_pack(
+    archive: zipfile.ZipFile,
+    names: list[str],
+    item_entries: dict[str, tuple[str, str | None, str]],
+    output: Path,
+) -> int:
+    """Generate a native CraftEngine resource pack: custom items, vanilla recipes and assets."""
+    item_lines = [
+        "# Generated from Farmer's Delight 1.20.1-1.3.4 by Horizon Farmer's Delight.",
+        "# Merge this resource folder with existing CraftEngine resources; do not replace unrelated files.",
+        "items:",
+    ]
+
+    for item_id, (display, model, material) in sorted(item_entries.items()):
+        short_id = item_id.removeprefix("fd_")
+        ce_id = "farmersdelight:" + short_id
+        item_lines += [
+            f"  {ce_id}:",
+            f"    material: {material.lower()}",
+        ]
+        if model:
+            item_lines.append(f"    model: {model}")
+        item_lines += [
+            "    data:",
+            f"      item-name: {yaml_scalar('<!i><white>' + display)}",
+        ]
+        if short_id in FOOD_STATS:
+            nutrition, saturation_modifier, always_eat, fast = FOOD_STATS[short_id]
+            saturation = nutrition * saturation_modifier
+            item_lines += [
+                "      food:",
+                f"        nutrition: {nutrition}",
+                f"        saturation: {saturation:.3f}".rstrip("0").rstrip("."),
+                f"        can-always-eat: {'true' if always_eat else 'false'}",
+            ]
+            if short_id in BOWL_FOODS:
+                item_lines += [
+                    "      components:",
+                    "        minecraft:max_stack_size: 16",
+                    "        minecraft:use_remainder:",
+                    "          id: minecraft:bowl",
+                    "          count: 1",
+                ]
+            elif short_id in {"apple_cider", "glow_berry_custard"}:
+                item_lines += [
+                    "      components:",
+                    "        minecraft:max_stack_size: 16",
+                    "        minecraft:use_remainder:",
+                    "          id: minecraft:glass_bottle",
+                    "          count: 1",
+                ]
+        else:
+            item_lines.append("    # Non-food item: original food components are not applied.")
+
+    # CraftEngine recipes can craft this actual item; it is not merely a command-only GUI.
+    recipe_lines = [
+        "# Generated from the original Farmer's Delight recipe JSON files.",
+        "recipes:",
+    ]
+
+    dye_colors = (
+        "black", "blue", "brown", "cyan", "gray", "green", "light_blue",
+        "light_gray", "lime", "magenta", "orange", "pink", "purple", "red",
+        "white", "yellow",
+    )
+    canvas_colors = [f"farmersdelight:{color}_canvas_sign" for color in dye_colors]
+    hanging_canvas_colors = [
+        f"farmersdelight:{color}_hanging_canvas_sign" for color in dye_colors
+    ]
+
+    forge_tags = {
+        "forge:crops/wheat": ["minecraft:wheat"],
+        "forge:cooked_eggs": ["farmersdelight:fried_egg"],
+        "forge:bread": ["minecraft:bread"],
+        "forge:cooked_bacon": ["farmersdelight:cooked_bacon"],
+        "forge:salad_ingredients": [
+            "minecraft:carrot", "minecraft:potato", "minecraft:beetroot",
+            "minecraft:sweet_berries", "minecraft:glow_berries",
+            "farmersdelight:cabbage", "farmersdelight:cabbage_leaf",
+            "farmersdelight:tomato", "farmersdelight:onion",
+        ],
+        "forge:crops/tomato": ["farmersdelight:tomato"],
+        "forge:crops/onion": ["farmersdelight:onion"],
+        "forge:cooked_beef": ["minecraft:cooked_beef", "farmersdelight:beef_patty"],
+        "forge:cooked_pork": ["minecraft:cooked_porkchop", "farmersdelight:cooked_bacon"],
+        "forge:cooked_chicken": ["minecraft:cooked_chicken", "farmersdelight:cooked_chicken_cuts"],
+        "forge:cooked_mutton": ["minecraft:cooked_mutton", "farmersdelight:cooked_mutton_chops"],
+        "forge:cooked_fishes": [
+            "minecraft:cooked_cod", "minecraft:cooked_salmon",
+            "farmersdelight:cooked_cod_slice", "farmersdelight:cooked_salmon_slice",
+        ],
+        "forge:crops/carrot": ["minecraft:carrot"],
+        "forge:crops/beetroot": ["minecraft:beetroot"],
+        "forge:eggs": ["minecraft:egg"],
+        "forge:milk": ["minecraft:milk_bucket", "farmersdelight:milk_bottle"],
+        "forge:ingots/iron": ["minecraft:iron_ingot"],
+        "forge:berries": ["minecraft:sweet_berries", "minecraft:glow_berries"],
+        "forge:buckets/water": ["minecraft:water_bucket"],
+        "forge:crops/cabbage": ["farmersdelight:cabbage", "farmersdelight:cabbage_leaf"],
+        "forge:vegetables": [
+            "minecraft:carrot", "minecraft:potato", "minecraft:beetroot",
+            "farmersdelight:cabbage", "farmersdelight:cabbage_leaf",
+            "farmersdelight:tomato", "farmersdelight:onion",
+        ],
+        "farmersdelight:canvas_signs": ["farmersdelight:canvas_sign", *canvas_colors],
+        "farmersdelight:hanging_canvas_signs": [
+            "farmersdelight:hanging_canvas_sign", *hanging_canvas_colors
+        ],
+    }
+    for color in dye_colors:
+        forge_tags[f"forge:dyes/{color}"] = [f"minecraft:{color}_dye"]
+
+    def ingredient_options(element) -> list[str]:
+        if isinstance(element, list):
+            output_items: list[str] = []
+            for nested in element:
+                for option in ingredient_options(nested):
+                    if option not in output_items:
+                        output_items.append(option)
+            return output_items
+        if isinstance(element, str):
+            if element.startswith("#"):
+                return [element]
+            return [element if ":" in element else "minecraft:" + element]
+        if not isinstance(element, dict):
+            return []
+        if "item" in element:
+            item = str(element["item"])
+            return [item if ":" in item else "minecraft:" + item]
+        if "tag" in element:
+            tag = str(element["tag"])
+            if tag in forge_tags:
+                return list(forge_tags[tag])
+            if tag.startswith("minecraft:"):
+                return ["#" + tag]
+            return []
+        return []
+
+    def result_info(root: dict) -> tuple[str | None, int]:
+        result = root.get("result")
+        if isinstance(result, str):
+            return result, 1
+        if isinstance(result, dict):
+            item = result.get("item") or result.get("id")
+            return (str(item), max(1, int(result.get("count", 1)))) if item else (None, 1)
+        return None, 1
+
+    def append_ingredient(lines: list[str], key: str, values: list[str], indent: str = "      ") -> bool:
+        if not values:
+            return False
+        if len(values) == 1:
+            lines.append(indent + key + ": " + yaml_scalar(values[0]))
+        else:
+            lines.append(indent + key + ":")
+            for value in values:
+                lines.append(indent + "  - " + yaml_scalar(value))
+        return True
+
+    recipe_count = 0
+    source_recipe_files = [
+        name for name in names
+        if name.startswith("data/farmersdelight/recipes/") and name.endswith(".json")
+    ]
+    for source_name in sorted(source_recipe_files):
+        root = json.loads(archive.read(source_name))
+        source_type = root.get("type", "")
+        result_id, result_count = result_info(root)
+        if not result_id:
+            continue
+
+        relative = source_name.split("data/farmersdelight/recipes/", 1)[1]
+        recipe_name = relative[:-5].replace("/", "_").replace(" ", "_")
+        recipe_id = "farmersdelight:" + recipe_name
+        type_map = {
+            "minecraft:crafting_shaped": "shaped",
+            "minecraft:crafting_shapeless": "shapeless",
+            "minecraft:smelting": "smelting",
+            "minecraft:smoking": "smoking",
+            "minecraft:blasting": "blasting",
+            "minecraft:campfire_cooking": "campfire_cooking",
+        }
+        ce_type = type_map.get(source_type)
+        if ce_type is None:
+            continue
+
+        recipe_lines.append(f"  {recipe_id}:")
+        recipe_lines.append(f"    type: {ce_type}")
+        if ce_type == "shaped":
+            pattern = root.get("pattern")
+            key_map = root.get("key")
+            if not isinstance(pattern, list) or not isinstance(key_map, dict):
+                recipe_lines.pop()
+                recipe_lines.pop()
+                continue
+            recipe_lines.append("    pattern:")
+            for row in pattern:
+                recipe_lines.append("      - " + yaml_scalar(str(row)))
+            recipe_lines.append("    ingredients:")
+            valid = True
+            for symbol, ingredient in key_map.items():
+                values = ingredient_options(ingredient)
+                if not append_ingredient(recipe_lines, str(symbol), values):
+                    valid = False
+                    break
+            if not valid:
+                # Remove this malformed entry instead of shipping a partial recipe.
+                while recipe_lines and not recipe_lines[-1].startswith("  "):
+                    recipe_lines.pop()
+                while recipe_lines and recipe_lines[-1].startswith("    "):
+                    recipe_lines.pop()
+                continue
+        elif ce_type == "shapeless":
+            ingredients = root.get("ingredients")
+            if not isinstance(ingredients, list) or not ingredients:
+                recipe_lines.pop()
+                continue
+            recipe_lines.append("    ingredients:")
+            valid = True
+            for ingredient in ingredients:
+                values = ingredient_options(ingredient)
+                if not values:
+                    valid = False
+                    break
+                if len(values) == 1:
+                    recipe_lines.append("      - " + yaml_scalar(values[0]))
+                else:
+                    recipe_lines.append("      -")
+                    for value in values:
+                        recipe_lines.append("        - " + yaml_scalar(value))
+            if not valid:
+                while recipe_lines and recipe_lines[-1].startswith("    "):
+                    recipe_lines.pop()
+                continue
+        else:
+            values = ingredient_options(root.get("ingredient"))
+            if not values:
+                recipe_lines.pop()
+                continue
+            append_ingredient(recipe_lines, "ingredient", values, indent="    ")
+            recipe_lines.append(f"    time: {max(1, int(root.get('cookingtime', 200)))}")
+            recipe_lines.append(f"    experience: {float(root.get('experience', 0.0))}")
+
+        recipe_lines += [
+            "    result:",
+            f"      id: {result_id}",
+            f"      count: {result_count}",
+            "",
+        ]
+        recipe_count += 1
+
+    # A shaped recipe for the in-game guide: paper + book + feather.
+    recipe_lines += [
+        "  farmersdelight:recipe_book:",
+        "    type: shaped",
+        "    pattern:",
+        '      - "PBF"',
+        "    ingredients:",
+        '      P: "minecraft:paper"',
+        '      B: "minecraft:book"',
+        '      F: "minecraft:feather"',
+        "    result:",
+        "      id: farmersdelight:recipe_book",
+        "      count: 1",
+        "",
+    ]
+    recipe_count += 1
+
+    pack_yml = (
+        "author: HorizonMC\n"
+        "version: 0.1.1\n"
+        "description: Horizon Farmer's Delight\n"
+        "namespace: farmersdelight\n"
+        "enable: true\n"
+    )
+
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=8) as pack:
+        pack.writestr("farmersdelight/pack.yml", pack_yml)
+        pack.writestr(
+            "farmersdelight/configuration/items.yml",
+            "\n".join(item_lines) + "\n",
+        )
+        pack.writestr(
+            "farmersdelight/configuration/recipes.yml",
+            "\n".join(recipe_lines) + "\n",
+        )
+        for name in names:
+            if name.startswith("assets/farmersdelight/") and not name.endswith("/"):
+                pack.writestr("farmersdelight/resourcepack/" + name, archive.read(name))
+
+    return recipe_count
 
 
 def main() -> None:
@@ -405,7 +709,11 @@ def main() -> None:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(archive.read(source_name))
 
-        nexo_items_count = generate_nexo_config(archive, names, nexo_yaml)
+        nexo_items_count, item_entries = generate_nexo_config(archive, names, nexo_yaml)
+        craftengine_pack = args.output / "craftengine-pack.zip"
+        craftengine_recipes = generate_craftengine_pack(
+            archive, names, item_entries, craftengine_pack
+        )
         for locale in ("en_us", "ru_ru"):
             lang_path = f"assets/farmersdelight/lang/{locale}.json"
             if lang_path in names:
@@ -419,6 +727,8 @@ def main() -> None:
             "model_files": sum("/models/" in name and name.endswith(".json") for name in assets),
             "sound_files": sum(name.endswith(".ogg") for name in assets),
             "nexo_items": nexo_items_count,
+            "craftengine_items": len(item_entries),
+            "craftengine_recipes": craftengine_recipes,
             "recipe_files_total": len(recipe_files),
             "recipes_imported": len(index),
             "tags_imported": len(tag_files),
