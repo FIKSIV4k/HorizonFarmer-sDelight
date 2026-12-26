@@ -4,10 +4,11 @@ main: com.horizonmc.farmersdelight.FarmersDelightPlugin
 api-version: '26.2'
 load: POSTWORLD
 softdepend:
+  - CraftEngine
   - Nexo
 authors:
   - HorizonMC
-description: Full server-side Farmer's Delight port for Purpur 26.2.
+description: Server-side Farmer's Delight port for Purpur 26.2 with CraftEngine integration.
 commands:
   farmersdelight:
     description: Farmer's Delight administration and item commands.
