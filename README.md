@@ -1,37 +1,40 @@
 # Horizon Farmer's Delight
 
-Server-side port of Farmer's Delight for **Purpur 26.2 / Java 25**, using **Nexo as a required dependency** for custom items, furniture, blocks and resource-pack delivery.
+Полный серверный перенос Farmer's Delight для **Purpur 26.2 / Java 25** с **обязательной зависимостью Nexo**.
 
-Original content source: Farmer's Delight 1.20.1-1.3.4 (MIT License). See [LICENSE-FARMERS-DELIGHT.txt](LICENSE-FARMERS-DELIGHT.txt).
+Оригинальный источник: Farmer's Delight 1.20.1-1.3.4. Лицензия MIT и исходное уведомление сохранены в [LICENSE-FARMERS-DELIGHT.txt](LICENSE-FARMERS-DELIGHT.txt).
 
-## Current development state
+> **Статус: development build.** Java 25 CI-компиляция проходит, но проект ещё не является законченным или проверенным на production-сервере. Перед установкой в основной мир нужен runtime-тест на целевой сборке Purpur + patched Nexo.
 
-This repository is an active port, not yet a feature-complete replacement of the Forge mod.
+## Что уже реализовано в текущем dev-билде
 
-### Added to the first implementation milestone
-- Java 25 Maven project and GitHub Actions build workflow.
-- Deterministic importer for the original item/block models, textures, sounds and language files.
-- Generated Nexo item definitions for imported item and block models.
-- Import of cooking and cutting recipe JSON data.
-- Nexo API bridge for item registry readiness and furniture interactions.
-- Cooking-pot GUI foundation, cooking-time persistence and one-shot completion tasks.
-- Cutting-board processing foundation.
-- Event-driven effects: small particle/sound bursts only when cutting, cooking starts or cooking finishes. There are no repeating particle or sound loops.
+- Maven-проект под Java 25 и Purpur 26.2; GitHub Actions собирает JAR.
+- Импорт исходных моделей, текстур, звуков и языковых файлов из закреплённого оригинального JAR с проверкой SHA-256.
+- Генерация Nexo item-конфигурации; импортёр сейчас выдаёт 188 item/model definitions.
+- Nexo-интеграция для предметов, готовности реестра и furniture interaction.
+- GUI котла с шестью слотами ингредиентов, местом результата и локализованными подсказками.
+- Рецепты котла и разделочной доски импортируются из оригинальных JSON; для доски поддерживаются tool tags и tool actions.
+- Bukkit-рецепты для поддерживаемых `crafting_shaped`, `crafting_shapeless`, `smelting`, `smoking`, `blasting` и `campfire_cooking` рецептов.
+- Русская пагинированная кулинарная книга: котёл, разделочная доска, верстак, печь/коптильня.
+- Еда получает значения nutrition/saturation и стандартные эффекты из оригинального `FoodValues.java`; для ряда блюд реализован эффект Nourishment.
+- Миски и бутылки возвращаются через Nexo use-remainder компонент.
+- Одноразовые частицы и звуки при добавлении ингредиента, старте/окончании готовки, нарезке и получении блюда. **Повторяющихся циклов частиц/звуков нет.**
+- Котёл сохраняет инвентарь и время окончания готовки; запись данных вынесена в отдельный поток.
 
-### Not implemented or not yet verified
-- Full farming lifecycle (all crops, wild crops, rice paddies, growth stages, harvest/drop logic).
-- All decorative blocks/furniture placement, cabinet storage, signs, baskets, tatami and feast block interactions.
-- Complete recipe-book discovery and GUI.
-- Full vanilla crafting/smelting recipe registration and all Forge tag equivalents.
-- Food nutrition, saturation, container return, feast serving and special effects.
-- Fishing recipe-scroll integration.
-- In-game testing against the exact patched Nexo build and Purpur 26.2.
+Последний подтверждённый CI-билд: [GitHub Actions run #58](https://github.com/FIKSIV4k/HorizonFarmer-sDelight/actions/runs/52013902697). Он прошёл импорт/проверки ресурсов, компиляцию 9 Java-классов под Java 25 и создание JAR. Это подтверждает компиляцию, но не игровую совместимость runtime.
 
-Do not deploy this development build to a production world yet.
+## Что ещё не завершено
 
-## Build
+- Полный цикл фермерства: рост, стадии, сбор и дропы культур; рисовые поля; дикие культуры и их размещение/генерация.
+- Полная серверная механика всех декоративных блоков и мебели: шкафы/хранение, корзины, ящики, верёвки/ограждения, вывески, коврики и прочее.
+- Сковорода, сервировка, фазы пирогов/тортов, feast-блоки и их порционирование.
+- Полная проверка каждого из 299 импортированных рецептов; неразрешённые Forge-теги и несовместимые типы рецептов требуют дополнительной адаптации.
+- Полная система изучения/разблокировки рецептов.
+- Дополнительные свитки рецептов из рыбалки с интеграцией LiteFish без изменения обычного улова.
+- Проверка загрузки и показа Nexo-моделей, custom blocks и furniture на точной patched-версии Nexo пользователя.
+- Игровые тесты на Purpur 26.2, тесты сохранения/перезапуска, дюпов, нескольких игроков у одного котла, производительности и совместимости с другими плагинами.
 
-GitHub Actions uses Temurin Java 25 and imports the pinned original JAR by SHA-256 before building:
+## Сборка
 
 ```bash
 python tools/import_original_assets.py --jar /path/to/FarmersDelight-1.20.1-1.3.4.jar
@@ -39,19 +42,22 @@ python tools/validate_import.py
 mvn clean package
 ```
 
-The resulting plugin JAR is written to `target/`.
+Результат: `target/HorizonFarmersDelight-0.1.0-SNAPSHOT.jar`.
 
-## Runtime dependencies
+GitHub Actions автоматически импортирует закреплённый источник, проверяет ресурсы и собирает JAR на Temurin Java 25. Артефакты доступны на вкладке Actions соответствующего запуска.
+
+## Обязательные зависимости
 
 - Purpur 26.2
 - Java 25
-- Nexo 1.26.x or a compatible patched build
+- Nexo 1.26.x или совместимая patched-сборка для Minecraft 26.2
 
-Nexo is intentionally mandatory. The plugin places its generated Nexo item config into Nexo's item folder and its external resource pack into Nexo's external-pack directory. On first install or an asset update it requests one Nexo reload.
+Nexo обязателен в `plugin.yml`. В Maven он не упаковывается: плагин использует Nexo API через отдельный reflection bridge, чтобы не затягивать в JAR транзитивные библиотеки Nexo.
 
-## Performance principles
+## Принципы производительности
 
-- No repeating particle/sound tasks.
-- Cooking is represented by a finish timestamp and a single completion task per active pot.
-- Station state is snapshotted and written asynchronously.
-- Expensive recipe matching runs only after a station interaction or inventory change.
+- Нет повторяющихся задач для визуала и звуков.
+- Для каждой готовки используется время завершения и одна отложенная задача.
+- Поиск рецепта запускается только по действиям игрока/изменениям GUI.
+- Снимки состояния котлов записываются отдельным потоком.
+- Runtime-производительность ещё не измерялась на целевом сервере; оптимизация считается направлением разработки, а не уже доказанной гарантией.
