@@ -185,9 +185,13 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
     entries: dict[str, tuple[str, str, str]] = {}
     for model in item_models:
         display = translations.get(f"item.farmersdelight.{model}", humanize(model))
-        material = "IRON_SWORD" if model in {
-            "iron_knife", "golden_knife", "diamond_knife", "netherite_knife"
-        } else ("STONE_SWORD" if model == "flint_knife" else "PAPER")
+        material = {
+            "flint_knife": "STONE_SWORD",
+            "iron_knife": "IRON_SWORD",
+            "golden_knife": "GOLDEN_SWORD",
+            "diamond_knife": "DIAMOND_SWORD",
+            "netherite_knife": "NETHERITE_SWORD",
+        }.get(model, "PAPER")
         entries[f"fd_{model}"] = (display, f"farmersdelight:item/{model}", material)
 
     for model in block_models:
