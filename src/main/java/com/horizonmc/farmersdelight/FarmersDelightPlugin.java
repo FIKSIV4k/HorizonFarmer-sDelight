@@ -7,6 +7,7 @@ import com.horizonmc.farmersdelight.cooking.RecipeCatalog;
 import com.horizonmc.farmersdelight.food.NourishmentListener;
 import com.horizonmc.farmersdelight.integration.NexoBridge;
 import com.horizonmc.farmersdelight.pack.ResourcePackInstaller;
+import com.horizonmc.farmersdelight.pack.ResourcePackDispatchListener;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
@@ -64,6 +65,9 @@ public final class FarmersDelightPlugin extends JavaPlugin {
                 getLogger().info("Nexo items are ready. Loaded " + recipes.cookingCount()
                         + " cooking recipes and " + recipes.cuttingCount()
                         + " cutting recipes; cookbook entries: " + recipes.cardCount() + ".");
+                if (packChanged && getConfig().getBoolean("settings.force-pack-send-after-import", true)) {
+                    new ResourcePackDispatchListener(this).start();
+                }
             }
         }, packChanged);
 
