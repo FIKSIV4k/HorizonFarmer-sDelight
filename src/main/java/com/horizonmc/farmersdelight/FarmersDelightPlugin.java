@@ -3,6 +3,7 @@ package com.horizonmc.farmersdelight;
 import com.horizonmc.farmersdelight.cooking.CookingStationListener;
 import com.horizonmc.farmersdelight.cooking.RecipeCatalog;
 import com.horizonmc.farmersdelight.integration.NexoBridge;
+import com.horizonmc.farmersdelight.food.NourishmentListener;
 import com.horizonmc.farmersdelight.pack.ResourcePackInstaller;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -33,6 +34,7 @@ public final class FarmersDelightPlugin extends JavaPlugin {
         recipes = new RecipeCatalog(this, nexo);
         cookingStations = new CookingStationListener(this, nexo, recipes);
         Bukkit.getPluginManager().registerEvents(cookingStations, this);
+        Bukkit.getPluginManager().registerEvents(new NourishmentListener(this, nexo), this);
 
         ResourcePackInstaller installer = new ResourcePackInstaller(this);
         boolean packChanged = getConfig().getBoolean("settings.install-original-pack", true)
