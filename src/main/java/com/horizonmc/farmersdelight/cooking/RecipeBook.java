@@ -1,8 +1,18 @@
 package com.horizonmc.farmersdelight.cooking;
 
+import com.horizonmc.farmersdelight.integration.CraftEngineBridge;
+import com.horizonmc.farmersdelight.integration.NexoBridge;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.Listener;
+import org.bukkit.event.block.Action;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
+import org.bukkit.inventory.ShapedRecipe;
+import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -24,10 +34,86 @@ public final class RecipeBook implements Listener {
 
     private final Plugin plugin;
     private final RecipeCatalog catalog;
+    private final NexoBridge nexo;
+    private final CraftEngineBridge craftEngine;
+    private final NamespacedKey bookMarker;
+    private final NamespacedKey recipeKey;
 
-    public RecipeBook(Plugin plugin, RecipeCatalog catalog) {
+    public RecipeBook(Plugin plugin, RecipeCatalog catalog, NexoBridge nexo,
+                      CraftEngineBridge craftEngine) {
         this.plugin = plugin;
         this.catalog = catalog;
+        this.nexo = nexo;
+        this.craftEngine = craftEngine;
+        this.bookMarker = new NamespacedKey(plugin, "recipe_book");
+        this.recipeKey = new NamespacedKey(plugin, "craftable_recipe_book");
+    }
+
+    /**
+     * Registers a server-side fallback recipe when CraftEngine is not present.
+     * With CraftEngine, the same recipe is registered natively in its recipes.yml.
+     */
+    public void registerCraftingRecipe(boolean enabled) {
+        if (!enabled) return;
+        Bukkit.removeRecipe(recipeKey);
+        ShapedRecipe recipe = new ShapedRecipe(recipeKey, createBookItem());
+        recipe.shape("PBF");
+        recipe.setIngredient('P', Material.PAPER);
+        recipe.setIngredient('B', Material.BOOK);
+        recipe.setIngredient('F', Material.FEATHER);
+        if (!Bukkit.addRecipe(recipe)) {
+            plugin.getLogger().warning("Could not register the cookbook recipe (paper + book + feather).");
+        } else {
+            plugin.getLogger().info("Craftable recipe book registered: paper + book + feather.");
+        }
+    }
+
+    public void unregisterCraftingRecipe() {
+        Bukkit.removeRecipe(recipeKey);
+    }
+
+    private ItemStack createBookItem() {
+        ItemStack item = catalog.createItem("farmersdelight:recipe_book", 1);
+        if (item == null) item = new ItemStack(Material.BOOK);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName("§6§lКулинарная книга");
+            meta.setLore(List.of(
+                    "§7Собрание рецептов Farmer's Delight.",
+                    "§7Котёл • разделочная доска • верстак • печь",
+                    "§eНажми ПКМ, чтобы открыть."
+            ));
+            meta.getPersistentDataContainer().set(bookMarker, PersistentDataType.BYTE, (byte) 1);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
+    private boolean isRecipeBook(ItemStack item) {
+        if (item == null || item.getType().isAir()) return false;
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null && meta.getPersistentDataContainer().has(bookMarker, PersistentDataType.BYTE)) {
+            return true;
+        }
+
+        String ceId = craftEngine.idFromItem(item);
+        if ("farmersdelight:recipe_book".equalsIgnoreCase(ceId)) return true;
+
+        String nexoId = nexo.idFromItem(item);
+        return "fd_recipe_book".equalsIgnoreCase(nexoId);
+    }
+
+    @EventHandler
+    public void onUseRecipeBook(PlayerInteractEvent event) {
+        if (event.getHand() == null) return;
+        if (!(event.getAction() == Action.RIGHT_CLICK_AIR
+                || event.getAction() == Action.RIGHT_CLICK_BLOCK)) return;
+        if (!isRecipeBook(event.getItem())) return;
+        if (event.getHand() == EquipmentSlot.OFF_HAND
+                && isRecipeBook(event.getPlayer().getInventory().getItemInMainHand())) return;
+
+        event.setCancelled(true);
+        open(event.getPlayer());
     }
 
     public void open(Player player) {
@@ -79,17 +165,21 @@ public final class RecipeBook implements Listener {
         Inventory inventory = Bukkit.createInventory(holder, 27, "§6§lКулинарная книга");
         holder.inventory = inventory;
 
-        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, "§8 ", List.of());
-        for (int slot = 0; slot < inventory.getSize(); slot++) inventory.setItem(slot, pane.clone());
+        fillMenuFrame(inventory);
 
-        inventory.setItem(11, categoryItem(Material.CAULDRON, "§6§lКотёл",
-                "§7Рецепты для приготовления в котле", catalog.cookingCount()));
-        inventory.setItem(13, categoryItem(Material.IRON_AXE, "§e§lРазделочная доска",
-                "§7Нарезка и обработка продуктов", catalog.cuttingCount()));
-        inventory.setItem(15, categoryItem(Material.CRAFTING_TABLE, "§a§lВерстак",
-                "§7Оригинальные рецепты крафта", catalog.recipeCards("crafting").size()));
-        inventory.setItem(22, categoryItem(Material.FURNACE, "§b§lПечь и коптильня",
-                "§7Плавка, копчение и готовка на костре", catalog.recipeCards("heating").size()));
+        inventory.setItem(10, categoryItem(Material.CAULDRON, "§6§lКотёл",
+                "§7Блюда из нескольких ингредиентов", catalog.cookingCount()));
+        inventory.setItem(12, categoryItem(Material.IRON_AXE, "§e§lРазделочная доска",
+                "§7Нарезка продуктов ножом и инструментами", catalog.cuttingCount()));
+        inventory.setItem(14, categoryItem(Material.CRAFTING_TABLE, "§a§lВерстак",
+                "§7Предметы, ингредиенты и декор", catalog.recipeCards("crafting").size()));
+        inventory.setItem(16, categoryItem(Material.FURNACE, "§b§lПечь и коптильня",
+                "§7Жарка, копчение и плавка", catalog.recipeCards("heating").size()));
+        inventory.setItem(22, menuItem(Material.WRITABLE_BOOK, "§fКак пользоваться",
+                List.of("§7Выбери раздел, чтобы посмотреть рецепты.",
+                        "§7В списке показаны результат и ингредиенты.",
+                        "§8 ",
+                        "§eПКМ по книге §7— открыть это меню.")));
         inventory.setItem(26, menuItem(Material.BARRIER, "§cЗакрыть", List.of("§7Закрыть книгу рецептов")));
         player.openInventory(inventory);
     }
@@ -104,8 +194,7 @@ public final class RecipeBook implements Listener {
         Inventory inventory = Bukkit.createInventory(holder, 54, title);
         holder.inventory = inventory;
 
-        ItemStack pane = menuItem(Material.BLACK_STAINED_GLASS_PANE, "§8 ", List.of());
-        for (int slot = 0; slot < inventory.getSize(); slot++) inventory.setItem(slot, pane.clone());
+        fillRecipeFrame(inventory);
         inventory.setItem(4, menuItem(Material.BOOK, "§6§l" + categoryName(category),
                 List.of("§7Рецептов в категории: §f" + cards.size(),
                         "§7Страница: §f" + (safePage + 1) + "§7/§f" + Math.max(1, pageCount))));
@@ -153,6 +242,22 @@ public final class RecipeBook implements Listener {
             item.setItemMeta(meta);
         }
         return item;
+    }
+
+    private void fillMenuFrame(Inventory inventory) {
+        ItemStack pane = menuItem(Material.BROWN_STAINED_GLASS_PANE, "§8 ", List.of());
+        for (int slot = 0; slot < 9; slot++) {
+            inventory.setItem(slot, pane.clone());
+            inventory.setItem(18 + slot, pane.clone());
+        }
+    }
+
+    private void fillRecipeFrame(Inventory inventory) {
+        ItemStack pane = menuItem(Material.BROWN_STAINED_GLASS_PANE, "§8 ", List.of());
+        for (int slot = 0; slot < 9; slot++) {
+            inventory.setItem(slot, pane.clone());
+            inventory.setItem(45 + slot, pane.clone());
+        }
     }
 
     private ItemStack categoryItem(Material material, String name, String description, int count) {
