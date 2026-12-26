@@ -289,7 +289,12 @@ public final class CookingStationListener implements Listener {
                 queueSave();
                 return;
             }
-            recipes.consumeIngredients(recipe, station.inventory);
+            if (!recipes.consumeIngredients(recipe, station.inventory)) {
+                station.endAtMillis = 0L;
+                station.recipeId = null;
+                queueSave();
+                return;
+            }
             station.inventory.setItem(OUTPUT_SLOT, output);
             station.containerId = recipe.containerId();
         }
