@@ -25,6 +25,7 @@ public final class RecipeCatalog {
     private final NexoBridge nexo;
     private final List<CookingRecipe> cookingRecipes = new ArrayList<>();
     private final List<CuttingRecipe> cuttingRecipes = new ArrayList<>();
+    private final List<RecipeCard> recipeCards = new ArrayList<>();
     private boolean loaded;
 
     public RecipeCatalog(Plugin plugin, NexoBridge nexo) {
@@ -35,6 +36,7 @@ public final class RecipeCatalog {
     public void load() {
         cookingRecipes.clear();
         cuttingRecipes.clear();
+        recipeCards.clear();
         try (InputStream input = plugin.getResource("fd/recipes/index.json")) {
             if (input == null) {
                 plugin.getLogger().warning("Recipe index not found. Run tools/import_original_assets.py before packaging.");
@@ -47,8 +49,11 @@ public final class RecipeCatalog {
                 if (!element.isJsonObject()) continue;
                 JsonObject entry = element.getAsJsonObject();
                 String type = string(entry, "type", "");
-                JsonObject data = readObject(string(entry, "file", ""));
+                String file = string(entry, "file", "");
+                JsonObject data = readObject(file);
                 if (data == null) continue;
+                RecipeCard card = parseBookCard(type, file, data);
+                if (card != null) recipeCards.add(card);
                 if ("farmersdelight:cooking".equals(type)) {
                     CookingRecipe parsed = parseCooking(string(entry, "file", ""), data);
                     if (parsed != null) cookingRecipes.add(parsed);
@@ -257,7 +262,74 @@ public final class RecipeCatalog {
 
     public int cookingCount() { return cookingRecipes.size(); }
     public int cuttingCount() { return cuttingRecipes.size(); }
+    public int cardCount() { return recipeCards.size(); }
     public boolean isLoaded() { return loaded; }
+
+    public List<RecipeCard> recipeCards(String category) {
+        return recipeCards.stream()
+                .filter(card -> category == null || category.equals(card.category()))
+                .toList();
+    }
+
+    private RecipeCard parseBookCard(String type, String file, JsonObject root) {
+        String category = switch (type) {
+            case "farmersdelight:cooking" -> "cooking";
+            case "farmersdelight:cutting" -> "cutting";
+            case "minecraft:crafting_shaped", "minecraft:crafting_shapeless" -> "crafting";
+            case "minecraft:smelting", "minecraft:smoking", "minecraft:blasting",
+                    "minecraft:campfire_cooking" -> "heating";
+            default -> null;
+        };
+        if (category == null) return null;
+
+        String output = resultId(root.get("result"));
+        if (output == null) return null;
+        int count = 1;
+        if (root.get("result") != null && root.get("result").isJsonObject()) {
+            count = Math.max(1, number(root.getAsJsonObject("result"), "count", 1));
+        }
+
+        List<String> ingredients = new ArrayList<>();
+        if (root.has("ingredients") && root.get("ingredients").isJsonArray()) {
+            for (JsonElement element : root.getAsJsonArray("ingredients")) {
+                List<Matcher> matchers = new ArrayList<>();
+                flatten(element, matchers);
+                String label = matchers.stream().map(Matcher::value)
+                        .map(RecipeCatalog::prettyId).distinct()
+                        .reduce((a, b) -> a + " / " + b).orElse("Неизвестный ингредиент");
+                ingredients.add(label);
+            }
+        } else if (root.has("key") && root.get("key").isJsonObject()) {
+            JsonObject key = root.getAsJsonObject("key");
+            for (String symbol : key.keySet()) {
+                List<Matcher> matchers = new ArrayList<>();
+                flatten(key.get(symbol), matchers);
+                String label = matchers.stream().map(Matcher::value)
+                        .map(RecipeCatalog::prettyId).distinct()
+                        .reduce((a, b) -> a + " / " + b).orElse("Неизвестный ингредиент");
+                ingredients.add(label);
+            }
+        } else if (root.has("ingredient")) {
+            List<Matcher> matchers = new ArrayList<>();
+            flatten(root.get("ingredient"), matchers);
+            for (Matcher matcher : matchers) ingredients.add(prettyId(matcher.value()));
+        }
+
+        String id = file.endsWith(".json") ? file.substring(0, file.length() - 5) : file;
+        return new RecipeCard(id, category, output, count, ingredients);
+    }
+
+    private static String prettyId(String id) {
+        if (id == null) return "Неизвестно";
+        int separator = id.indexOf(':');
+        String value = separator >= 0 ? id.substring(separator + 1) : id;
+        if (value.startsWith("crops/")) value = value.substring("crops/".length());
+        if (value.startsWith("dyes/")) value = value.substring("dyes/".length()) + " краска";
+        return value.replace('_', ' ').replace('/', ' ');
+    }
+
+    public record RecipeCard(String id, String category, String resultId,
+                             int resultAmount, List<String> ingredients) {}
 
     private boolean matchesSlots(List<Ingredient> ingredients, Inventory inventory) {
         return allocateIngredients(ingredients, inventory) != null;
