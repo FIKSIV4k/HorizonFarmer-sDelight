@@ -378,7 +378,7 @@ def generate_craftengine_pack(
             item_lines.append(f"    model: {model}")
         item_lines += [
             "    data:",
-            f"      item-name: {yaml_scalar('<!i><white>' + display)}",
+            f"      item_name: {yaml_scalar('<!i><white>' + display)}",
         ]
         if short_id in FOOD_STATS:
             nutrition, saturation_modifier, always_eat, fast = FOOD_STATS[short_id]
@@ -387,11 +387,16 @@ def generate_craftengine_pack(
                 "      food:",
                 f"        nutrition: {nutrition}",
                 f"        saturation: {saturation:.3f}".rstrip("0").rstrip("."),
-                f"        can-always-eat: {'true' if always_eat else 'false'}",
+                f"        can_always_eat: {'true' if always_eat else 'false'}",
+                "      components:",
+                "        minecraft:consumable:",
+                f"          consume_seconds: {'0.8' if fast else '1.6'}",
+                f"          animation: {'drink' if short_id in {'apple_cider', 'melon_juice', 'hot_cocoa', 'milk_bottle'} else 'eat'}",
+                f"          sound: {'minecraft:entity.generic.drink' if short_id in {'apple_cider', 'melon_juice', 'hot_cocoa', 'milk_bottle'} else 'minecraft:entity.generic.eat'}",
+                "          has_consume_particles: true",
             ]
             if short_id in BOWL_FOODS:
                 item_lines += [
-                    "      components:",
                     "        minecraft:max_stack_size: 16",
                     "        minecraft:use_remainder:",
                     "          id: minecraft:bowl",
@@ -399,7 +404,6 @@ def generate_craftengine_pack(
                 ]
             elif short_id in {"apple_cider", "glow_berry_custard"}:
                 item_lines += [
-                    "      components:",
                     "        minecraft:max_stack_size: 16",
                     "        minecraft:use_remainder:",
                     "          id: minecraft:glass_bottle",
