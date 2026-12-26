@@ -66,7 +66,7 @@ public final class FarmersDelightPlugin extends JavaPlugin {
             }
             getLogger().info("Nexo items are ready. Loaded " + recipes.cookingCount()
                     + " cooking recipes and " + recipes.cuttingCount() + " cutting recipes.");
-        });
+        }, packChanged);
 
         nexo.registerFurnitureListener(interaction -> {
             if (!itemsReady) {
