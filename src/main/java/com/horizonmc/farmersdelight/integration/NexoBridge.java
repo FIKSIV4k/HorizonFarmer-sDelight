@@ -30,6 +30,7 @@ public final class NexoBridge {
     private final Listener listener = new Listener() {};
     private final Set<String> registeredEvents = new HashSet<>();
     private final AtomicBoolean itemsReadyCallbackFired = new AtomicBoolean(false);
+    private boolean apiReady;
     private Method createItem;
     private Method idFromItem;
     private Method itemNames;
@@ -37,6 +38,10 @@ public final class NexoBridge {
 
     public NexoBridge(Plugin plugin) {
         this.plugin = plugin;
+        if (Bukkit.getPluginManager().getPlugin("Nexo") == null) {
+            plugin.getLogger().warning("Nexo is not installed. Starting in limited mode: custom Farmer's Delight items, models and furniture are unavailable.");
+            return;
+        }
         try {
             Class<?> items = Class.forName(ITEMS_API);
             createItem = items.getMethod("createItem", String.class);
@@ -51,11 +56,20 @@ public final class NexoBridge {
                     break;
                 }
             }
+            apiReady = createItem != null && idFromItem != null;
+            if (!apiReady) {
+                plugin.getLogger().warning("Nexo is installed, but its item API is incompatible. Custom items will be unavailable.");
+            }
         } catch (ReflectiveOperationException exception) {
-            plugin.getLogger().log(Level.SEVERE,
-                    "Nexo API is missing or incompatible. Expected NexoItems and NexoFurniture public APIs.",
+            apiReady = false;
+            plugin.getLogger().log(Level.WARNING,
+                    "Nexo API is missing or incompatible. Starting in limited mode without custom items/furniture.",
                     exception);
         }
+    }
+
+    public boolean isAvailable() {
+        return apiReady;
     }
 
     public void registerItemsLoadedListener(Runnable callback) {
@@ -68,6 +82,7 @@ public final class NexoBridge {
      *                           old pre-install registry as ready.
      */
     public void registerItemsLoadedListener(Runnable callback, boolean waitForReloadEvent) {
+        if (!apiReady) return;
         Runnable once = () -> {
             if (itemsReadyCallbackFired.compareAndSet(false, true)) {
                 callback.run();
@@ -84,6 +99,7 @@ public final class NexoBridge {
     }
 
     public void registerFurnitureListener(Consumer<FurnitureInteraction> callback) {
+        if (!apiReady) return;
         register(FURNITURE_INTERACT_EVENT, event -> {
             try {
                 Class<?> eventType = event.getClass();
@@ -108,7 +124,7 @@ public final class NexoBridge {
     }
 
     public ItemStack createItem(String id) {
-        if (createItem == null || id == null) return null;
+        if (!apiReady || createItem == null || id == null) return null;
         try {
             Object value = createItem.invoke(null, id);
             return value instanceof ItemStack item ? item : null;
@@ -119,7 +135,7 @@ public final class NexoBridge {
     }
 
     public String idFromItem(ItemStack item) {
-        if (idFromItem == null || item == null || item.getType().isAir()) return null;
+        if (!apiReady || idFromItem == null || item == null || item.getType().isAir()) return null;
         try {
             Object value = idFromItem.invoke(null, item);
             return value instanceof String id ? id : null;
@@ -130,7 +146,7 @@ public final class NexoBridge {
     }
 
     public String furnitureId(ItemDisplay display) {
-        if (furnitureMechanic == null || display == null) return null;
+        if (!apiReady || furnitureMechanic == null || display == null) return null;
         try {
             Object mechanic = furnitureMechanic.invoke(null, display);
             return mechanic == null ? null
@@ -151,7 +167,7 @@ public final class NexoBridge {
     }
 
     private boolean areItemsAlreadyLoaded() {
-        if (itemNames == null) return false;
+        if (!apiReady || itemNames == null) return false;
         try {
             Object value = itemNames.invoke(null);
             return value instanceof Set<?> set && !set.isEmpty();
