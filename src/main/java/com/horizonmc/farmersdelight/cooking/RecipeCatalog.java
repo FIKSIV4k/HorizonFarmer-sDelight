@@ -1,0 +1,345 @@
+package com.horizonmc.farmersdelight.cooking;
+
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import com.horizonmc.farmersdelight.integration.NexoBridge;
+import org.bukkit.Material;
+import org.bukkit.inventory.Inventory;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.plugin.Plugin;
+
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.logging.Level;
+
+public final class RecipeCatalog {
+    private static final int[] POT_SLOTS = {10, 11, 12, 13, 14, 15};
+    private final Plugin plugin;
+    private final NexoBridge nexo;
+    private final List<CookingRecipe> cookingRecipes = new ArrayList<>();
+    private final List<CuttingRecipe> cuttingRecipes = new ArrayList<>();
+    private boolean loaded;
+
+    public RecipeCatalog(Plugin plugin, NexoBridge nexo) {
+        this.plugin = plugin;
+        this.nexo = nexo;
+    }
+
+    public void load() {
+        cookingRecipes.clear();
+        cuttingRecipes.clear();
+        try (InputStream input = plugin.getResource("fd/recipes/index.json")) {
+            if (input == null) {
+                plugin.getLogger().warning("Recipe index not found. Run tools/import_original_assets.py before packaging.");
+                loaded = false;
+                return;
+            }
+            JsonArray index = JsonParser.parseReader(
+                    new InputStreamReader(input, StandardCharsets.UTF_8)).getAsJsonArray();
+            for (JsonElement element : index) {
+                if (!element.isJsonObject()) continue;
+                JsonObject entry = element.getAsJsonObject();
+                String type = string(entry, "type", "");
+                JsonObject data = readObject(string(entry, "file", ""));
+                if (data == null) continue;
+                if ("farmersdelight:cooking".equals(type)) {
+                    CookingRecipe parsed = parseCooking(string(entry, "file", ""), data);
+                    if (parsed != null) cookingRecipes.add(parsed);
+                } else if ("farmersdelight:cutting".equals(type)) {
+                    CuttingRecipe parsed = parseCutting(string(entry, "file", ""), data);
+                    if (parsed != null) cuttingRecipes.add(parsed);
+                }
+            }
+            cookingRecipes.sort((a, b) -> Integer.compare(b.ingredients().size(), a.ingredients().size()));
+            loaded = true;
+            plugin.getLogger().info("Recipe catalog loaded: " + cookingRecipes.size()
+                    + " cooking recipes, " + cuttingRecipes.size() + " cutting recipes.");
+        } catch (Exception exception) {
+            loaded = false;
+            plugin.getLogger().log(Level.SEVERE, "Could not load original Farmer's Delight recipes.", exception);
+        }
+    }
+
+    public CookingRecipe findCookingMatch(Inventory inventory) {
+        if (!loaded) return null;
+        for (CookingRecipe recipe : cookingRecipes) {
+            if (matchesSlots(recipe.ingredients(), inventory)) return recipe;
+        }
+        return null;
+    }
+
+    public CookingRecipe cookingById(String id) {
+        if (id == null) return null;
+        for (CookingRecipe recipe : cookingRecipes) if (recipe.id().equals(id)) return recipe;
+        return null;
+    }
+
+    public CuttingRecipe findCuttingMatch(ItemStack input, ItemStack tool) {
+        if (!loaded || empty(input) || empty(tool)) return null;
+        for (CuttingRecipe recipe : cuttingRecipes) {
+            if (matches(recipe.input(), input) && toolMatches(recipe.toolRules(), tool)) return recipe;
+        }
+        return null;
+    }
+
+    public void consumeIngredients(CookingRecipe recipe, Inventory inventory) {
+        int[] consumed = new int[POT_SLOTS.length];
+        for (Ingredient ingredient : recipe.ingredients()) {
+            for (int i = 0; i < POT_SLOTS.length; i++) {
+                ItemStack stack = inventory.getItem(POT_SLOTS[i]);
+                if (!empty(stack) && consumed[i] < stack.getAmount() && matches(ingredient, stack)) {
+                    consumed[i]++;
+                    break;
+                }
+            }
+        }
+        for (int i = 0; i < POT_SLOTS.length; i++) {
+            if (consumed[i] == 0) continue;
+            int slot = POT_SLOTS[i];
+            ItemStack stack = inventory.getItem(slot);
+            int remaining = stack.getAmount() - consumed[i];
+            if (remaining <= 0) inventory.setItem(slot, null);
+            else {
+                stack.setAmount(remaining);
+                inventory.setItem(slot, stack);
+            }
+        }
+    }
+
+    public ItemStack createItem(String namespacedId, int amount) {
+        if (namespacedId == null || namespacedId.isBlank()) return null;
+        String id = namespacedId.toLowerCase(Locale.ROOT);
+        ItemStack result;
+        if (id.startsWith("farmersdelight:")) {
+            result = nexo.createItem("fd_" + id.substring("farmersdelight:".length()));
+        } else if (id.startsWith("minecraft:")) {
+            Material material = Material.matchMaterial(id.substring("minecraft:".length()).toUpperCase(Locale.ROOT));
+            result = material == null ? null : new ItemStack(material);
+        } else {
+            int separator = id.indexOf(':');
+            result = nexo.createItem("fd_" + id.substring(separator + 1));
+        }
+        if (result != null) result.setAmount(Math.max(1, Math.min(result.getMaxStackSize(), amount)));
+        return result;
+    }
+
+    public int cookingCount() { return cookingRecipes.size(); }
+    public int cuttingCount() { return cuttingRecipes.size(); }
+    public boolean isLoaded() { return loaded; }
+
+    private boolean matchesSlots(List<Ingredient> ingredients, Inventory inventory) {
+        int[] used = new int[POT_SLOTS.length];
+        int total = 0;
+        for (int i = 0; i < POT_SLOTS.length; i++) {
+            ItemStack stack = inventory.getItem(POT_SLOTS[i]);
+            if (!empty(stack)) total += stack.getAmount();
+        }
+        if (total != ingredients.size()) return false;
+        for (Ingredient ingredient : ingredients) {
+            boolean found = false;
+            for (int i = 0; i < POT_SLOTS.length; i++) {
+                ItemStack stack = inventory.getItem(POT_SLOTS[i]);
+                if (!empty(stack) && used[i] < stack.getAmount() && matches(ingredient, stack)) {
+                    used[i]++;
+                    found = true;
+                    break;
+                }
+            }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    private boolean matches(Ingredient ingredient, ItemStack stack) {
+        if (empty(stack)) return false;
+        for (Matcher matcher : ingredient.alternatives()) {
+            if (matcher.tag() ? tagMatches(matcher.value(), stack) : itemMatches(matcher.value(), stack)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean itemMatches(String itemId, ItemStack stack) {
+        String nexoId = nexo.idFromItem(stack);
+        if (itemId.startsWith("farmersdelight:")) {
+            return ("fd_" + itemId.substring("farmersdelight:".length())).equalsIgnoreCase(nexoId);
+        }
+        if (itemId.startsWith("minecraft:")) {
+            Material expected = Material.matchMaterial(itemId.substring(10).toUpperCase(Locale.ROOT));
+            return expected != null && stack.getType() == expected;
+        }
+        return itemId.equalsIgnoreCase(nexoId);
+    }
+
+    private boolean tagMatches(String tag, ItemStack stack) {
+        String id = tag.toLowerCase(Locale.ROOT);
+        String nexoId = nexo.idFromItem(stack);
+        Material type = stack.getType();
+        return switch (id) {
+            case "forge:crops/cabbage" -> isNexo(nexoId, "fd_cabbage", "fd_cabbage_leaf");
+            case "forge:crops/tomato" -> isNexo(nexoId, "fd_tomato");
+            case "forge:crops/onion" -> isNexo(nexoId, "fd_onion");
+            case "forge:crops/rice" -> isNexo(nexoId, "fd_rice", "fd_rice_panicle");
+            case "forge:crops/potato" -> type == Material.POTATO;
+            case "forge:crops/carrot" -> type == Material.CARROT;
+            case "forge:crops/beetroot" -> type == Material.BEETROOT;
+            case "forge:crops/wheat" -> type == Material.WHEAT || type == Material.WHEAT_SEEDS;
+            case "forge:raw_fishes/cod" -> type == Material.COD;
+            case "forge:raw_fishes/salmon" -> type == Material.SALMON;
+            case "forge:raw_fishes" -> Set.of(Material.COD, Material.SALMON,
+                    Material.TROPICAL_FISH, Material.PUFFERFISH).contains(type);
+            case "forge:raw_beef" -> type == Material.BEEF;
+            case "forge:raw_pork" -> type == Material.PORKCHOP;
+            case "forge:raw_chicken" -> type == Material.CHICKEN;
+            case "forge:raw_mutton" -> type == Material.MUTTON;
+            case "forge:eggs" -> type == Material.EGG || type == Material.TURTLE_EGG;
+            case "forge:bones" -> type == Material.BONE;
+            case "forge:milk" -> type == Material.MILK_BUCKET || isNexo(nexoId, "fd_milk_bottle");
+            case "forge:bread" -> type == Material.BREAD;
+            case "forge:berries" -> type == Material.SWEET_BERRIES || type == Material.GLOW_BERRIES;
+            case "forge:mushrooms" -> type == Material.BROWN_MUSHROOM || type == Material.RED_MUSHROOM;
+            case "forge:vegetables" -> vegetable(type, nexoId);
+            case "forge:salad_ingredients" -> vegetable(type, nexoId)
+                    || type == Material.SWEET_BERRIES || type == Material.GLOW_BERRIES;
+            case "forge:pasta" -> isNexo(nexoId, "fd_raw_pasta");
+            case "forge:dough" -> isNexo(nexoId, "fd_wheat_dough") || type == Material.WHEAT;
+            default -> id.startsWith("minecraft:") && itemMatches(id, stack);
+        };
+    }
+
+    private boolean vegetable(Material type, String nexoId) {
+        return Set.of(Material.CARROT, Material.POTATO, Material.BEETROOT).contains(type)
+                || isNexo(nexoId, "fd_tomato", "fd_onion", "fd_cabbage", "fd_cabbage_leaf");
+    }
+
+    private static boolean isNexo(String actual, String... ids) {
+        if (actual == null) return false;
+        for (String id : ids) if (id.equalsIgnoreCase(actual)) return true;
+        return false;
+    }
+
+    private boolean toolMatches(List<String> toolRules, ItemStack tool) {
+        if (toolRules.isEmpty()) return true;
+        String id = nexo.idFromItem(tool);
+        String material = tool.getType().name();
+        for (String rule : toolRules) {
+            String value = rule.toLowerCase(Locale.ROOT);
+            if (value.equals("forge:tools/knives") && id != null && id.endsWith("_knife")) return true;
+            if (value.equals("forge:shears") && tool.getType() == Material.SHEARS) return true;
+            if (value.equals("minecraft:axes") && material.endsWith("_AXE")) return true;
+            if (value.equals("minecraft:hoes") && material.endsWith("_HOE")) return true;
+            if (value.equals("minecraft:pickaxes") && material.endsWith("_PICKAXE")) return true;
+            if (value.equals("minecraft:shovels") && material.endsWith("_SHOVEL")) return true;
+            if (value.equals("minecraft:swords") && material.endsWith("_SWORD")) return true;
+        }
+        return false;
+    }
+
+    private CookingRecipe parseCooking(String file, JsonObject root) {
+        List<Ingredient> ingredients = new ArrayList<>();
+        for (JsonElement element : array(root, "ingredients")) {
+            Ingredient ingredient = parseIngredient(element);
+            if (ingredient != null) ingredients.add(ingredient);
+        }
+        String resultId = resultId(root.get("result"));
+        if (ingredients.isEmpty() || resultId == null) return null;
+        JsonObject container = root.has("container") && root.get("container").isJsonObject()
+                ? root.getAsJsonObject("container") : null;
+        String containerId = container == null ? null : string(container, "item", null);
+        int amount = 1;
+        if (root.get("result").isJsonObject()) {
+            JsonObject result = root.getAsJsonObject("result");
+            amount = result.has("count") ? Math.max(1, result.get("count").getAsInt()) : 1;
+        }
+        return new CookingRecipe(file, ingredients, resultId, amount,
+                Math.max(1, number(root, "cookingtime", 200)), containerId);
+    }
+
+    private CuttingRecipe parseCutting(String file, JsonObject root) {
+        JsonArray inputArray = array(root, "ingredients");
+        if (inputArray.isEmpty()) return null;
+        Ingredient input = parseIngredient(inputArray.get(0));
+        List<ItemResult> outputs = new ArrayList<>();
+        for (JsonElement element : array(root, "result")) {
+            String id = resultId(element);
+            if (id != null) {
+                int count = element.isJsonObject() && element.getAsJsonObject().has("count")
+                        ? Math.max(1, element.getAsJsonObject().get("count").getAsInt()) : 1;
+                outputs.add(new ItemResult(id, count));
+            }
+        }
+        List<String> tools = new ArrayList<>();
+        for (JsonElement element : array(root, "tool")) {
+            if (!element.isJsonObject()) continue;
+            JsonObject object = element.getAsJsonObject();
+            if (object.has("tag")) tools.add(object.get("tag").getAsString());
+            else if (object.has("item")) tools.add(object.get("item").getAsString());
+        }
+        return input == null || outputs.isEmpty() ? null : new CuttingRecipe(file, input, outputs, tools);
+    }
+
+    private Ingredient parseIngredient(JsonElement element) {
+        List<Matcher> alternatives = new ArrayList<>();
+        flatten(element, alternatives);
+        return alternatives.isEmpty() ? null : new Ingredient(alternatives);
+    }
+
+    private void flatten(JsonElement element, List<Matcher> output) {
+        if (element == null || element.isJsonNull()) return;
+        if (element.isJsonArray()) {
+            for (JsonElement nested : element.getAsJsonArray()) flatten(nested, output);
+        } else if (element.isJsonObject()) {
+            JsonObject object = element.getAsJsonObject();
+            if (object.has("item")) output.add(new Matcher(object.get("item").getAsString(), false));
+            else if (object.has("tag")) output.add(new Matcher(object.get("tag").getAsString(), true));
+        }
+    }
+
+    private JsonObject readObject(String resource) {
+        try (InputStream input = plugin.getResource(resource)) {
+            if (input == null) return null;
+            JsonElement parsed = JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8));
+            return parsed.isJsonObject() ? parsed.getAsJsonObject() : null;
+        } catch (Exception exception) {
+            plugin.getLogger().log(Level.WARNING, "Could not read recipe " + resource, exception);
+            return null;
+        }
+    }
+
+    private static JsonArray array(JsonObject object, String key) {
+        return object.has(key) && object.get(key).isJsonArray() ? object.getAsJsonArray(key) : new JsonArray();
+    }
+    private static String resultId(JsonElement result) {
+        if (result == null || result.isJsonNull()) return null;
+        if (result.isJsonPrimitive()) return result.getAsString();
+        if (result.isJsonObject() && result.getAsJsonObject().has("item"))
+            return result.getAsJsonObject().get("item").getAsString();
+        return null;
+    }
+    private static String string(JsonObject object, String key, String fallback) {
+        return object.has(key) && !object.get(key).isJsonNull() ? object.get(key).getAsString() : fallback;
+    }
+    private static int number(JsonObject object, String key, int fallback) {
+        try { return object.has(key) ? object.get(key).getAsInt() : fallback; }
+        catch (RuntimeException ignored) { return fallback; }
+    }
+    private static boolean empty(ItemStack stack) {
+        return stack == null || stack.getType().isAir() || stack.getAmount() <= 0;
+    }
+
+    public record Matcher(String value, boolean tag) {}
+    public record Ingredient(List<Matcher> alternatives) {}
+    public record ItemResult(String itemId, int amount) {}
+    public record CookingRecipe(String id, List<Ingredient> ingredients, String resultId,
+                                int resultAmount, int cookingTimeTicks, String containerId) {}
+    public record CuttingRecipe(String id, Ingredient input, List<ItemResult> results,
+                                List<String> toolRules) {}
+}
