@@ -102,6 +102,7 @@ public final class CookingStationListener implements Listener {
             }
             station.endAtMillis = section.getLong("end-at", 0L);
             station.recipeId = section.getString("recipe");
+            station.containerId = section.getString("container");
             stations.put(key, station);
             if (station.endAtMillis > 0L) scheduleCompletion(station);
         }
@@ -261,6 +262,7 @@ public final class CookingStationListener implements Listener {
             }
             recipes.consumeIngredients(recipe, station.inventory);
             station.inventory.setItem(OUTPUT_SLOT, output);
+            station.containerId = recipe.containerId();
         }
         station.endAtMillis = 0L;
         station.recipeId = null;
@@ -276,11 +278,25 @@ public final class CookingStationListener implements Listener {
         ItemStack output = station.inventory.getItem(OUTPUT_SLOT);
         if (empty(output)) return;
         station.inventory.setItem(OUTPUT_SLOT, null);
-        for (ItemStack leftover : player.getInventory().addItem(output.clone()).values()) {
-            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        giveToPlayer(player, output.clone());
+        if (station.containerId != null && !station.containerId.isBlank()) {
+            ItemStack container = recipes.createItem(station.containerId, 1);
+            if (container != null) {
+                giveToPlayer(player, container);
+            } else {
+                plugin.getLogger().warning("Unknown return container " + station.containerId
+                        + ". The meal itself was still delivered.");
+            }
         }
+        station.containerId = null;
         player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.7f, 1.2f);
         queueSave();
+    }
+
+    private void giveToPlayer(Player player, ItemStack item) {
+        for (ItemStack leftover : player.getInventory().addItem(item).values()) {
+            player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+        }
     }
 
     private boolean moveToInputSlots(Station station, ItemStack source) {
@@ -463,6 +479,7 @@ public final class CookingStationListener implements Listener {
             result.set(path + ".z", station.location.getBlockZ());
             result.set(path + ".end-at", station.endAtMillis);
             result.set(path + ".recipe", station.recipeId);
+            result.set(path + ".container", station.containerId);
             for (int slot = 0; slot < station.inventory.getSize(); slot++) {
                 ItemStack item = station.inventory.getItem(slot);
                 if (!empty(item)) result.set(path + ".items." + slot, item);
@@ -477,6 +494,7 @@ public final class CookingStationListener implements Listener {
         private final Inventory inventory;
         private long endAtMillis;
         private String recipeId;
+        private String containerId;
         private Station(String key, Location location, Inventory inventory) {
             this.key = key;
             this.location = location.clone();
