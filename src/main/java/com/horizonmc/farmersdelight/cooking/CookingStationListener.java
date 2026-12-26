@@ -289,7 +289,9 @@ public final class CookingStationListener implements Listener {
             }
         }
         station.containerId = null;
-        player.playSound(player.getLocation(), Sound.ENTITY_ITEM_PICKUP, 0.7f, 1.2f);
+        if (plugin.getConfig().getBoolean("settings.cooking-sounds", true)) {
+            player.playSound(player.getLocation(), "farmersdelight:block.food.take_portion", 0.7f, 1.0f);
+        }
         queueSave();
     }
 
@@ -380,8 +382,10 @@ public final class CookingStationListener implements Listener {
             center.getWorld().spawnParticle(Particle.BUBBLE_POP, center, 5, 0.12, 0.08, 0.12, 0.01);
         }
         if (plugin.getConfig().getBoolean("settings.cooking-sounds", true)) {
-            center.getWorld().playSound(center, Sound.BLOCK_BREWING_STAND_BREW, 0.65f, 0.9f);
-            center.getWorld().playSound(center, Sound.BLOCK_BUBBLE_COLUMN_BUBBLE_POP, 0.4f, 1.1f);
+            // Original Farmer's Delight sound event. The bundled sounds.json
+            // chooses one of the two short boil variants; this is played once
+            // when the matched recipe actually starts.
+            center.getWorld().playSound(center, "farmersdelight:block.cooking_pot.boil", 0.7f, 1.0f);
         }
     }
 
@@ -393,8 +397,10 @@ public final class CookingStationListener implements Listener {
             center.getWorld().spawnParticle(Particle.CLOUD, center, 5, 0.17, 0.1, 0.17, 0.01);
         }
         if (plugin.getConfig().getBoolean("settings.cooking-sounds", true)) {
-            center.getWorld().playSound(center, Sound.ENTITY_PLAYER_LEVELUP, 0.45f, 1.5f);
-            center.getWorld().playSound(center, Sound.BLOCK_NOTE_BLOCK_BELL, 0.4f, 1.35f);
+            // Short, one-shot original boil/soup sound; no sound loop runs
+            // during the cooking duration.
+            center.getWorld().playSound(center, "farmersdelight:block.cooking_pot.boil_soup", 0.75f, 1.0f);
+            center.getWorld().playSound(center, Sound.BLOCK_NOTE_BLOCK_BELL, 0.35f, 1.35f);
         }
     }
 
