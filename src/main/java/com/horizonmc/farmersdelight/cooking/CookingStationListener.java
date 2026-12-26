@@ -22,6 +22,9 @@ import org.bukkit.event.inventory.InventoryDragEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.meta.ItemMeta;
+
+import java.util.Arrays;
 import org.bukkit.plugin.Plugin;
 
 import java.io.File;
@@ -190,6 +193,31 @@ public final class CookingStationListener implements Listener {
         if (event.getView().getTopInventory().getHolder() instanceof PotHolder) queueSave();
     }
 
+    private void decorateInventory(Inventory inventory) {
+        ItemStack frame = menuItem(Material.BLACK_STAINED_GLASS_PANE, "§8 ", List.of());
+        // A calm dark frame keeps the ingredient row and result slot clear.
+        int[] frameSlots = {0, 1, 2, 3, 5, 6, 7, 9, 16, 17, 18, 19, 20, 21, 23, 24, 25, 26};
+        for (int slot : frameSlots) inventory.setItem(slot, frame.clone());
+
+        inventory.setItem(4, menuItem(Material.CAULDRON, "§6§lКулинарный котёл",
+                List.of("§7Добавляй ингредиенты в ряд ниже.", "§7Для готовки нужен источник тепла.")));
+        inventory.setItem(8, menuItem(Material.BOOK, "§e§lКак готовить",
+                List.of("§7• Положи подходящие ингредиенты", "§7• Котёл начнёт готовить автоматически",
+                        "§7• Забери результат справа внизу", "§8Эффекты и звуки срабатывают только по событиям")));
+        inventory.setItem(22, null);
+    }
+
+    private ItemStack menuItem(Material material, String name, List<String> lore) {
+        ItemStack item = new ItemStack(material);
+        ItemMeta meta = item.getItemMeta();
+        if (meta != null) {
+            meta.setDisplayName(name);
+            if (!lore.isEmpty()) meta.setLore(lore);
+            item.setItemMeta(meta);
+        }
+        return item;
+    }
+
     private Station stationAt(Location location) {
         String key = key(location);
         Station existing = stations.get(key);
@@ -202,8 +230,9 @@ public final class CookingStationListener implements Listener {
 
     private Station createStation(String key, Location location) {
         PotHolder holder = new PotHolder();
-        Inventory inventory = Bukkit.createInventory(holder, 27, "§6Кулинарный котёл");
+        Inventory inventory = Bukkit.createInventory(holder, 27, "§6✦ Кулинарный котёл");
         holder.inventory = inventory;
+        decorateInventory(inventory);
         Station station = new Station(key, location, inventory);
         holder.station = station;
         return station;
