@@ -223,11 +223,6 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
                 "      consume_particles: true",
                 f"      animation: {'DRINK' if short_id in {'apple_cider', 'bone_broth'} else 'EAT'}",
             ]
-            # Minecraft 1.21.11 / 26.2 uses a separate use_remainder component.
-            if short_id in BOWL_FOODS:
-                lines += ["    use_remainder:", "      minecraft_type: BOWL"]
-            elif short_id in {"apple_cider", "glow_berry_custard"}:
-                lines += ["    use_remainder:", "      minecraft_type: GLASS_BOTTLE"]
             if short_id in FOOD_EFFECTS:
                 effect, duration, amplifier, probability = FOOD_EFFECTS[short_id]
                 lines += [
@@ -241,6 +236,12 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
                     "            show_particles: false",
                     f"            probability: {probability}",
                 ]
+
+            # Minecraft 1.21.11 / 26.2 uses a separate use_remainder component.
+            if short_id in BOWL_FOODS:
+                lines += ["    use_remainder:", "      minecraft_type: BOWL"]
+            elif short_id in {"apple_cider", "glow_berry_custard"}:
+                lines += ["    use_remainder:", "      minecraft_type: GLASS_BOTTLE"]
 
         if short_id in STATION_FURNITURE or short_id.endswith("_cabinet") or short_id in {
             "bamboo_basket", "canvas_rug", "tatami", "full_tatami_mat", "half_tatami_mat",
