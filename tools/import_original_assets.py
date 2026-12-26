@@ -34,6 +34,15 @@ PLANT_BLOCKS = {
     "wild_carrots", "wild_potatoes", "wild_beetroots", "wild_rice",
     "brown_mushroom_colony", "red_mushroom_colony", "sandy_shrub",
 }
+CUSTOM_BLOCKS = {
+    "beetroot_crate", "cabbage_crate", "carrot_crate", "onion_crate",
+    "potato_crate", "tomato_crate", "rice_bag", "rice_bale", "straw_bale",
+    "rich_soil", "rich_soil_farmland", "organic_compost", "rope", "rope_fence",
+    "rope_fence_gate", "safety_net", "gleaming_salad_block",
+    "honey_glazed_ham_block", "rice_roll_medley_block", "roast_chicken_block",
+    "shepherds_pie_block", "stuffed_pumpkin_block", "apple_pie",
+    "chocolate_pie", "pumpkin_pie", "sweet_berry_cheesecake",
+}
 
 # Item nutrition and saturationModifier from the original 1.20.1 FoodValues.java.
 # Nexo's food component expects saturation points, so we multiply nutrition by the
@@ -248,7 +257,7 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
                 lines += ["    use_remainder:", "      minecraft_type: GLASS_BOTTLE"]
 
         if short_id in STATION_FURNITURE or short_id.endswith("_cabinet") or short_id in {
-            "bamboo_basket", "canvas_rug", "tatami", "full_tatami_mat", "half_tatami_mat",
+            "bamboo_basket", "wooden_basket", "canvas_rug", "tatami", "full_tatami_mat", "half_tatami_mat",
             "hanging_canvas_sign", "wall_hanging_canvas_sign",
         } or short_id.endswith("_canvas_sign") or short_id.endswith("_hanging_canvas_sign"):
             lines += [
@@ -268,6 +277,18 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
                 "  Mechanics:",
                 "    custom_block:",
                 "      type: STRINGBLOCK",
+                f"      model: {item_id}",
+                "      drop:",
+                "        silktouch: false",
+                "        loots:",
+                f"          - nexo_item: {item_id}",
+                "            probability: 1.0",
+            ]
+        elif short_id in CUSTOM_BLOCKS:
+            lines += [
+                "  Mechanics:",
+                "    custom_block:",
+                "      type: NOTEBLOCK",
                 f"      model: {item_id}",
                 "      drop:",
                 "        silktouch: false",
