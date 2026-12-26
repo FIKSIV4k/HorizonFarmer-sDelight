@@ -14,6 +14,7 @@ import org.bukkit.event.HandlerList;
 import java.lang.reflect.Method;
 import java.util.HashSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 
@@ -28,6 +29,7 @@ public final class NexoBridge {
     private final Plugin plugin;
     private final Listener listener = new Listener() {};
     private final Set<String> registeredEvents = new HashSet<>();
+    private final AtomicBoolean itemsReadyCallbackFired = new AtomicBoolean(false);
     private Method createItem;
     private Method idFromItem;
     private Method itemNames;
@@ -57,9 +59,18 @@ public final class NexoBridge {
     }
 
     public void registerItemsLoadedListener(Runnable callback) {
-        register(ITEMS_LOADED_EVENT, event -> Bukkit.getScheduler().runTask(plugin, callback));
+        Runnable once = () -> {
+            if (itemsReadyCallbackFired.compareAndSet(false, true)) {
+                callback.run();
+            }
+        };
+        register(ITEMS_LOADED_EVENT, event ->
+                Bukkit.getScheduler().runTask(plugin, once));
+        // Nexo may already have completed its asynchronous registry phase
+        // before this dependent plugin's onEnable starts. The atomic guard
+        // also prevents double recipe registration if both paths race.
         if (areItemsAlreadyLoaded()) {
-            Bukkit.getScheduler().runTask(plugin, callback);
+            Bukkit.getScheduler().runTask(plugin, once);
         }
     }
 
