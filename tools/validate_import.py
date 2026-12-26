@@ -61,11 +61,14 @@ with zipfile.ZipFile(craftengine_pack_path) as ce_pack:
     ce_items = ce_pack.read("farmersdelight/configuration/items.yml").decode("utf-8")
     ce_recipes = ce_pack.read("farmersdelight/configuration/recipes.yml").decode("utf-8")
     assert "farmersdelight:tomato:" in ce_items and "Томат" in ce_items, "CraftEngine tomato definition is missing or not Russian"
+    assert "item_name:" in ce_items and "item-name:" not in ce_items, "CraftEngine item name must use item_name"
+    assert "minecraft:consumable:" in ce_items, "CraftEngine foods are missing the consumable component"
+    assert "can_always_eat:" in ce_items and "can-always-eat:" not in ce_items, "CraftEngine food property key is invalid"
     assert "farmersdelight:recipe_book:" in ce_items and "Кулинарная книга" in ce_items, "CraftEngine recipe book item is missing"
     assert "farmersdelight:recipe_book:" in ce_recipes, "CraftEngine recipe-book crafting recipe is missing"
     assert 'P: "minecraft:paper"' in ce_recipes and 'B: "minecraft:book"' in ce_recipes and 'F: "minecraft:feather"' in ce_recipes, "Recipe book ingredients are incorrect"
     assert manifest.get("craftengine_items") == 189, "CraftEngine item definitions count is incorrect"
-    assert manifest.get("craftengine_recipes", 0) >= 160, "Too few native CraftEngine recipes were generated"
+    assert manifest.get("craftengine_recipes", 0) >= 166, "Too few native CraftEngine recipes were generated"
 
 # Every Nexo ItemModel path must point to a real imported model JSON.
 model_references = re.findall(r"^    model: ([a-z0-9_]+:[a-z0-9_./-]+)$", nexo_config, re.MULTILINE)
