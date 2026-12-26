@@ -35,6 +35,114 @@ PLANT_BLOCKS = {
     "brown_mushroom_colony", "red_mushroom_colony", "sandy_shrub",
 }
 
+# Item nutrition and saturationModifier from the original 1.20.1 FoodValues.java.
+# Nexo's food component expects saturation points, so we multiply nutrition by the
+# original saturation modifier. The final values are derived from the upstream source.
+FOOD_STATS = {
+    "cabbage": (2, 0.4, False, False),
+    "tomato": (1, 0.3, False, False),
+    "onion": (2, 0.4, False, False),
+    "apple_cider": (0, 0.0, True, False),
+    "fried_egg": (4, 0.4, False, False),
+    "tomato_sauce": (4, 0.4, False, False),
+    "wheat_dough": (2, 0.3, False, True),
+    "raw_pasta": (2, 0.3, False, True),
+    "pumpkin_slice": (3, 0.3, False, False),
+    "cabbage_leaf": (1, 0.4, False, True),
+    "minced_beef": (2, 0.3, False, True),
+    "beef_patty": (4, 0.8, False, True),
+    "chicken_cuts": (1, 0.3, False, True),
+    "cooked_chicken_cuts": (3, 0.6, False, True),
+    "bacon": (2, 0.3, False, True),
+    "cooked_bacon": (4, 0.8, False, True),
+    "cod_slice": (1, 0.1, False, True),
+    "cooked_cod_slice": (3, 0.5, False, True),
+    "salmon_slice": (1, 0.1, False, True),
+    "cooked_salmon_slice": (3, 0.8, False, True),
+    "mutton_chops": (1, 0.3, False, True),
+    "cooked_mutton_chops": (3, 0.8, False, True),
+    "ham": (5, 0.3, False, False),
+    "smoked_ham": (10, 0.8, False, False),
+    "pie_crust": (2, 0.2, False, False),
+    "cake_slice": (2, 0.1, False, True),
+    "apple_pie_slice": (3, 0.3, False, True),
+    "sweet_berry_cheesecake_slice": (3, 0.3, False, True),
+    "chocolate_pie_slice": (3, 0.3, False, True),
+    "pumpkin_pie_slice": (3, 0.3, False, True),
+    "sweet_berry_cookie": (2, 0.1, False, True),
+    "honey_cookie": (2, 0.1, False, True),
+    "melon_popsicle": (3, 0.2, True, True),
+    "glow_berry_custard": (7, 0.6, True, False),
+    "fruit_salad": (6, 0.6, False, False),
+    "mixed_salad": (6, 0.6, False, False),
+    "nether_salad": (5, 0.4, False, False),
+    "barbecue_stick": (8, 0.9, False, False),
+    "egg_sandwich": (8, 0.8, False, False),
+    "chicken_sandwich": (10, 0.8, False, False),
+    "hamburger": (11, 0.8, False, False),
+    "bacon_sandwich": (10, 0.8, False, False),
+    "mutton_wrap": (10, 0.8, False, False),
+    "dumplings": (8, 0.8, False, False),
+    "stuffed_potato": (10, 0.7, False, False),
+    "cabbage_rolls": (5, 0.5, False, False),
+    "salmon_roll": (7, 0.6, False, False),
+    "cod_roll": (7, 0.6, False, False),
+    "kelp_roll": (12, 2.4, False, False),
+    "kelp_roll_slice": (6, 0.5, False, True),
+    "cooked_rice": (6, 0.4, False, False),
+    "bone_broth": (8, 0.7, False, False),
+    "beef_stew": (12, 0.8, False, False),
+    "chicken_soup": (12, 0.8, False, False),
+    "vegetable_soup": (12, 0.8, False, False),
+    "fish_stew": (12, 0.8, False, False),
+    "fried_rice": (12, 0.8, False, False),
+    "pumpkin_soup": (14, 0.75, False, False),
+    "baked_cod_stew": (14, 0.75, False, False),
+    "noodle_soup": (14, 0.75, False, False),
+    "onion_soup": (12, 0.8, False, False),
+    "bacon_and_eggs": (10, 0.6, False, False),
+    "pasta_with_meatballs": (12, 0.8, False, False),
+    "pasta_with_mutton_chop": (12, 0.8, False, False),
+    "mushroom_rice": (12, 0.8, False, False),
+    "roasted_mutton_chops": (14, 0.75, False, False),
+    "vegetable_noodles": (14, 0.75, False, False),
+    "steak_and_potatoes": (12, 0.8, False, False),
+    "ratatouille": (10, 0.6, False, False),
+    "squid_ink_pasta": (14, 0.75, False, False),
+    "grilled_salmon": (14, 0.75, False, False),
+    "roast_chicken": (14, 0.75, False, False),
+    "stuffed_pumpkin": (14, 0.75, False, False),
+    "honey_glazed_ham": (14, 0.75, False, False),
+    "shepherds_pie": (14, 0.75, False, False),
+    "gleaming_salad": (14, 0.75, False, False),
+    "dog_food": (4, 0.2, False, False),
+}
+FOOD_EFFECTS = {
+    "apple_cider": ("absorption", "1200t", 0, 1.0),
+    "wheat_dough": ("hunger", "600t", 0, 0.3),
+    "raw_pasta": ("hunger", "600t", 0, 0.3),
+    "chicken_cuts": ("hunger", "600t", 0, 0.3),
+    "cake_slice": ("speed", "400t", 0, 1.0),
+    "apple_pie_slice": ("speed", "600t", 0, 1.0),
+    "sweet_berry_cheesecake_slice": ("speed", "600t", 0, 1.0),
+    "chocolate_pie_slice": ("speed", "600t", 0, 1.0),
+    "pumpkin_pie_slice": ("speed", "600t", 0, 1.0),
+    "fruit_salad": ("regeneration", "100t", 0, 1.0),
+    "mixed_salad": ("regeneration", "100t", 0, 1.0),
+    "nether_salad": ("nausea", "240t", 0, 0.3),
+    "glow_berry_custard": ("glowing", "100t", 0, 1.0),
+}
+BOWL_FOODS = {
+    "tomato_sauce", "fruit_salad", "mixed_salad", "nether_salad", "cooked_rice",
+    "bone_broth", "beef_stew", "chicken_soup", "vegetable_soup", "fish_stew",
+    "fried_rice", "pumpkin_soup", "baked_cod_stew", "noodle_soup", "onion_soup",
+    "bacon_and_eggs", "pasta_with_meatballs", "pasta_with_mutton_chop",
+    "mushroom_rice", "roasted_mutton_chops", "vegetable_noodles",
+    "steak_and_potatoes", "ratatouille", "squid_ink_pasta", "grilled_salmon",
+    "roast_chicken", "stuffed_pumpkin", "honey_glazed_ham", "shepherds_pie",
+    "gleaming_salad", "dog_food",
+}
+
 
 def sha256(path: Path) -> str:
     digest = hashlib.sha256()
@@ -100,6 +208,40 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
             "  Pack:",
             f"    model: {model}",
         ]
+        if short_id in FOOD_STATS:
+            nutrition, saturation_modifier, always_eat, fast = FOOD_STATS[short_id]
+            lines += [
+                "  Components:",
+                "    food:",
+                f"      nutrition: {nutrition}",
+                f"      saturation: {nutrition * saturation_modifier:.3f}".rstrip("0").rstrip("."),
+                f"      can_always_eat: {'true' if always_eat else 'false'}",
+            ]
+            if short_id in BOWL_FOODS:
+                lines += ["      replacement:", "        minecraft_type: BOWL"]
+            if short_id == "apple_cider":
+                lines += ["      replacement:", "        minecraft_type: GLASS_BOTTLE"]
+            lines += [
+                "    consumable:",
+                f"      consume_duration: {'0.8s' if fast else '1.6s'}",
+                "      sound: minecraft:entity.generic.eat",
+                "      consume_particles: true",
+                "      animation: EAT",
+            ]
+            if short_id in FOOD_EFFECTS:
+                effect, duration, amplifier, probability = FOOD_EFFECTS[short_id]
+                lines += [
+                    "      effects:",
+                    "        APPLY_EFFECTS:",
+                    f"          {effect}:",
+                    f"            duration: {duration}",
+                    f"            amplifier: {amplifier}",
+                    "            ambient: false",
+                    "            show_icon: true",
+                    "            show_particles: false",
+                    f"            probability: {probability}",
+                ]
+
         if short_id in STATION_FURNITURE or short_id.endswith("_cabinet") or short_id in {
             "bamboo_basket", "canvas_rug", "tatami", "full_tatami_mat", "half_tatami_mat",
             "hanging_canvas_sign", "wall_hanging_canvas_sign",
