@@ -85,10 +85,9 @@ public final class FarmersDelightPlugin extends JavaPlugin {
         }
 
         getLogger().info("CraftEngine integration is active. Native CraftEngine recipes replace Bukkit ExactChoice recipes.");
-        if (!nexo.isAvailable()) {
-            getLogger().warning("CraftEngine handles custom items and recipes. Nexo furniture interaction is not active; "
-                    + "the cooking-pot/cutting-board station migration to CraftEngine block behaviors is a separate step.");
-        }
+        getLogger().warning("CraftEngine mode currently provides custom items and standard recipes. "
+                + "Cooking-pot and cutting-board interactions have not yet been migrated to CraftEngine furniture/block behaviors; "
+                + "the existing station interaction is available only in Nexo compatibility mode.");
     }
 
     private void enableNexoFallback() {
@@ -199,6 +198,7 @@ public final class FarmersDelightPlugin extends JavaPlugin {
                         + " §7| Котёл: §f" + (recipes == null ? 0 : recipes.cookingCount())
                         + " §7| Доска: §f" + (recipes == null ? 0 : recipes.cuttingCount())
                         + " §7| Книга: §f" + (recipes == null ? 0 : recipes.cardCount()));
+                sender.sendMessage("§eВажно: блоки котла и разделочной доски пока не переведены на CraftEngine.");
             } else if (nexo == null || !nexo.isAvailable()) {
                 sender.sendMessage("§6Farmer's Delight §7— §eограниченный режим");
                 sender.sendMessage("§7CraftEngine и Nexo не найдены. Доступны только рецепты из ванильных предметов.");
