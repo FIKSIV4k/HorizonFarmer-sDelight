@@ -232,8 +232,17 @@ public final class RecipeCatalog {
         String material = tool.getType().name();
         for (String rule : toolRules) {
             String value = rule.toLowerCase(Locale.ROOT);
-            if (value.equals("forge:tools/knives") && id != null && id.endsWith("_knife")) return true;
-            if (value.equals("forge:shears") && tool.getType() == Material.SHEARS) return true;
+            if ((value.equals("forge:tools/knives") || value.equals("farmersdelight:tools/knives"))
+                    && id != null && id.endsWith("_knife")) return true;
+            if ((value.equals("forge:shears") || value.equals("minecraft:shears"))
+                    && tool.getType() == Material.SHEARS) return true;
+            if (value.equals("action:knife_dig") && id != null && id.endsWith("_knife")) return true;
+            if ((value.equals("action:axe_strip") || value.equals("action:axe_dig"))
+                    && material.endsWith("_AXE")) return true;
+            if (value.equals("action:hoe_dig") && material.endsWith("_HOE")) return true;
+            if (value.equals("action:pickaxe_dig") && material.endsWith("_PICKAXE")) return true;
+            if (value.equals("action:shovel_dig") && material.endsWith("_SHOVEL")) return true;
+            if (value.equals("action:shears_dig") && tool.getType() == Material.SHEARS) return true;
             if (value.equals("minecraft:axes") && material.endsWith("_AXE")) return true;
             if (value.equals("minecraft:hoes") && material.endsWith("_HOE")) return true;
             if (value.equals("minecraft:pickaxes") && material.endsWith("_PICKAXE")) return true;
