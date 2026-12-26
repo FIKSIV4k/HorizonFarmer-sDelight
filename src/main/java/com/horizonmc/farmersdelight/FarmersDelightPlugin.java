@@ -1,23 +1,23 @@
 package com.horizonmc.farmersdelight;
 
-import com.horizonmc.farmersdelight.cooking.RecipeCatalog;
 import com.horizonmc.farmersdelight.cooking.CookingStationListener;
+import com.horizonmc.farmersdelight.cooking.RecipeCatalog;
 import com.horizonmc.farmersdelight.integration.NexoBridge;
 import com.horizonmc.farmersdelight.pack.ResourcePackInstaller;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Locale;
 
 public final class FarmersDelightPlugin extends JavaPlugin {
     private NexoBridge nexo;
     private RecipeCatalog recipes;
-    private boolean itemsReady;
+    private CookingStationListener cookingStations;
+    private volatile boolean itemsReady;
 
     @Override
     public void onEnable() {
@@ -31,6 +31,8 @@ public final class FarmersDelightPlugin extends JavaPlugin {
 
         nexo = new NexoBridge(this);
         recipes = new RecipeCatalog(this, nexo);
+        cookingStations = new CookingStationListener(this, nexo, recipes);
+        Bukkit.getPluginManager().registerEvents(cookingStations, this);
 
         ResourcePackInstaller installer = new ResourcePackInstaller(this);
         boolean packChanged = getConfig().getBoolean("settings.install-original-pack", true)
@@ -49,6 +51,9 @@ public final class FarmersDelightPlugin extends JavaPlugin {
         nexo.registerItemsLoadedListener(() -> {
             itemsReady = true;
             recipes.load();
+            if (recipes.isLoaded()) {
+                cookingStations.loadStoredStations();
+            }
             getLogger().info("Nexo items are ready. Loaded " + recipes.cookingCount()
                     + " cooking recipes and " + recipes.cuttingCount() + " cutting recipes.");
         });
@@ -58,37 +63,28 @@ public final class FarmersDelightPlugin extends JavaPlugin {
                 interaction.player().sendMessage("§eNexo ещё загружает предметы. Попробуй через секунду.");
                 return;
             }
-            if (getServer().isPrimaryThread()) {
-                getServer().getPluginManager().callEvent(new org.bukkit.event.player.PlayerAnimationEvent(interaction.player()));
-            }
-            new CookingStationListener(this, nexo, recipes).handleFurniture(interaction);
+            cookingStations.handleFurniture(interaction);
         });
 
-        getLogger().info("Horizon Farmer's Delight enabled. Nexo integration is active; no repeating particle or sound tasks are registered.");
+        getLogger().info("Horizon Farmer's Delight enabled. Nexo is required; cooking effects are event-driven.");
     }
 
     @Override
     public void onDisable() {
+        if (cookingStations != null) {
+            cookingStations.shutdown();
+        }
         if (nexo != null) {
             nexo.unregisterListeners();
         }
     }
 
-    public NexoBridge nexo() {
-        return nexo;
-    }
-
-    public RecipeCatalog recipes() {
-        return recipes;
-    }
-
-    public boolean itemsReady() {
-        return itemsReady;
-    }
+    public NexoBridge nexo() { return nexo; }
+    public RecipeCatalog recipes() { return recipes; }
+    public boolean itemsReady() { return itemsReady; }
 
     @Override
-    public boolean onCommand(@NotNull CommandSender sender, @NotNull Command command,
-                             @NotNull String label, @NotNull String[] args) {
+    public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
         if (args.length == 0) {
             sender.sendMessage("§6Farmer's Delight §7| §f/fd give <item-id> [amount]");
             return true;
@@ -107,33 +103,43 @@ public final class FarmersDelightPlugin extends JavaPlugin {
                 sender.sendMessage("§eNexo ещё загружает предметы. Попробуй через секунду.");
                 return true;
             }
-
-            String itemId = args[1].toLowerCase(Locale.ROOT);
-            if (!itemId.startsWith("fd_")) {
-                itemId = "fd_" + itemId;
-            }
-            int amount = 1;
-            if (args.length >= 3) {
-                try {
-                    amount = Math.max(1, Math.min(64, Integer.parseInt(args[2])));
-                } catch (NumberFormatException exception) {
-                    sender.sendMessage("§cКоличество должно быть числом от 1 до 64.");
-                    return true;
-                }
-            }
-
             if (!(sender instanceof Player player)) {
                 sender.sendMessage("§cЭту команду нужно выполнить от имени игрока.");
                 return true;
             }
-            var item = nexo.createItem(itemId);
-            if (item == null) {
+
+            String itemId = args[1].toLowerCase(Locale.ROOT);
+            if (itemId.startsWith("farmersdelight:")) {
+                itemId = "fd_" + itemId.substring("farmersdelight:".length());
+            } else if (!itemId.startsWith("fd_")) {
+                itemId = "fd_" + itemId;
+            }
+
+            int amount = 1;
+            if (args.length >= 3) {
+                try {
+                    amount = Math.max(1, Math.min(256, Integer.parseInt(args[2])));
+                } catch (NumberFormatException exception) {
+                    sender.sendMessage("§cКоличество должно быть числом от 1 до 256.");
+                    return true;
+                }
+            }
+
+            ItemStack prototype = nexo.createItem(itemId);
+            if (prototype == null) {
                 sender.sendMessage("§cПредмет Nexo не найден: " + itemId);
                 return true;
             }
-            item.setAmount(amount);
-            player.getInventory().addItem(item).values()
-                    .forEach(leftover -> player.getWorld().dropItemNaturally(player.getLocation(), leftover));
+            int maxStack = Math.max(1, prototype.getMaxStackSize());
+            while (amount > 0) {
+                ItemStack stack = prototype.clone();
+                int give = Math.min(amount, maxStack);
+                stack.setAmount(give);
+                for (ItemStack leftover : player.getInventory().addItem(stack).values()) {
+                    player.getWorld().dropItemNaturally(player.getLocation(), leftover);
+                }
+                amount -= give;
+            }
             sender.sendMessage("§aПредмет выдан: §f" + itemId);
             return true;
         }
