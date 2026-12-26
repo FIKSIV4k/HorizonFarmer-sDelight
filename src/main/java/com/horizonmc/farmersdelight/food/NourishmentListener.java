@@ -9,7 +9,7 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
-import org.bukkit.event.entity.PlayerExhaustionEvent;
+import org.bukkit.event.entity.EntityExhaustionEvent;
 import org.bukkit.event.player.PlayerItemConsumeEvent;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.Plugin;
@@ -95,8 +95,8 @@ public final class NourishmentListener implements Listener {
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void onExhaustion(PlayerExhaustionEvent event) {
-        Player player = event.getPlayer();
+    public void onExhaustion(EntityExhaustionEvent event) {
+        if (!(event.getEntity() instanceof Player player)) return;
         Long expiresAt = player.getPersistentDataContainer().get(
                 expiryKey, PersistentDataType.LONG);
         if (expiresAt == null) return;
