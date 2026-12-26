@@ -48,7 +48,24 @@ assert "consumable:" in nexo_config and "food:" in nexo_config, "food components
 assert "fd_cabbages_stage0:" not in nexo_config, "internal crop-state model must not become a Nexo item"
 assert manifest["source_sha256"], "source checksum is missing"
 assert manifest["recipes_imported"] >= 100, "too few recipes were imported"
-assert manifest["nexo_items"] == 188, f"expected 188 public Nexo items, found {manifest.get('nexo_items')}"
+assert manifest["nexo_items"] == 189, f"expected 189 public Nexo items including the recipe book, found {manifest.get('nexo_items')}"
+
+craftengine_pack_path = root / "craftengine-pack.zip"
+assert craftengine_pack_path.is_file(), "native CraftEngine resource archive is missing"
+with zipfile.ZipFile(craftengine_pack_path) as ce_pack:
+    ce_files = set(ce_pack.namelist())
+    assert "farmersdelight/pack.yml" in ce_files, "CraftEngine pack.yml is missing"
+    assert "farmersdelight/configuration/items.yml" in ce_files, "CraftEngine items.yml is missing"
+    assert "farmersdelight/configuration/recipes.yml" in ce_files, "CraftEngine recipes.yml is missing"
+    assert "farmersdelight/resourcepack/assets/farmersdelight/textures/item/tomato.png" in ce_files, "CraftEngine tomato texture is missing"
+    ce_items = ce_pack.read("farmersdelight/configuration/items.yml").decode("utf-8")
+    ce_recipes = ce_pack.read("farmersdelight/configuration/recipes.yml").decode("utf-8")
+    assert "farmersdelight:tomato:" in ce_items and "Томат" in ce_items, "CraftEngine tomato definition is missing or not Russian"
+    assert "farmersdelight:recipe_book:" in ce_items and "Кулинарная книга" in ce_items, "CraftEngine recipe book item is missing"
+    assert "farmersdelight:recipe_book:" in ce_recipes, "CraftEngine recipe-book crafting recipe is missing"
+    assert 'P: "minecraft:paper"' in ce_recipes and 'B: "minecraft:book"' in ce_recipes and 'F: "minecraft:feather"' in ce_recipes, "Recipe book ingredients are incorrect"
+    assert manifest.get("craftengine_items") == 189, "CraftEngine item definitions count is incorrect"
+    assert manifest.get("craftengine_recipes", 0) >= 160, "Too few native CraftEngine recipes were generated"
 
 # Every Nexo ItemModel path must point to a real imported model JSON.
 model_references = re.findall(r"^    model: ([a-z0-9_]+:[a-z0-9_./-]+)$", nexo_config, re.MULTILINE)
@@ -70,5 +87,6 @@ assert model_count >= 300, f"Expected hundreds of original models, found {model_
 print(
     f"Import OK: {manifest['asset_files']} source assets, {png_count} PNG textures, "
     f"{model_count} models, {manifest['nexo_items']} Nexo items, "
-    f"{manifest['recipes_imported']} recipes, {manifest['tags_imported']} item-tag files."
+    f"{manifest['recipes_imported']} source recipes, {manifest.get('craftengine_recipes', 0)} CraftEngine recipes, "
+    f"{manifest['tags_imported']} item-tag files."
 )
