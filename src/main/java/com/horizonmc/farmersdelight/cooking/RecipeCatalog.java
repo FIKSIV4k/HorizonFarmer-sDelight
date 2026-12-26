@@ -291,6 +291,7 @@ public final class RecipeCatalog {
             JsonObject object = element.getAsJsonObject();
             if (object.has("tag")) tools.add(object.get("tag").getAsString());
             else if (object.has("item")) tools.add(object.get("item").getAsString());
+            else if (object.has("action")) tools.add("action:" + object.get("action").getAsString());
         }
         String sound = string(root, "sound", null);
         return input == null || outputs.isEmpty() ? null
