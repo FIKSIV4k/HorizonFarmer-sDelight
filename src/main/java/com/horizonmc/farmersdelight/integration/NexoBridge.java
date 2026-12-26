@@ -4,12 +4,12 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.ItemDisplay;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
-import org.bukkit.event.EventExecutor;
+import org.bukkit.plugin.EventExecutor;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.plugin.Plugin;
-import org.bukkit.plugin.PluginManager;
+import org.bukkit.event.HandlerList;
 
 import java.lang.reflect.Method;
 import java.util.HashSet;
@@ -126,8 +126,7 @@ public final class NexoBridge {
     }
 
     public void unregisterListeners() {
-        PluginManager manager = Bukkit.getPluginManager();
-        manager.unregisterEvents(listener);
+        HandlerList.unregisterAll(listener);
         registeredEvents.clear();
     }
 
