@@ -216,18 +216,18 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
                 f"      nutrition: {nutrition}",
                 f"      saturation: {nutrition * saturation_modifier:.3f}".rstrip("0").rstrip("."),
                 f"      can_always_eat: {'true' if always_eat else 'false'}",
-            ]
-            if short_id in BOWL_FOODS:
-                lines += ["      replacement:", "        minecraft_type: BOWL"]
-            if short_id in {"apple_cider", "glow_berry_custard"}:
-                lines += ["      replacement:", "        minecraft_type: GLASS_BOTTLE"]
-            lines += [
+                f"      eat_seconds: {'0.8' if fast else '1.6'}",
                 "    consumable:",
                 f"      consume_duration: {'0.8s' if fast else '1.6s'}",
                 f"      sound: {'minecraft:entity.generic.drink' if short_id in {'apple_cider', 'bone_broth'} else 'minecraft:entity.generic.eat'}",
                 "      consume_particles: true",
                 f"      animation: {'DRINK' if short_id in {'apple_cider', 'bone_broth'} else 'EAT'}",
             ]
+            # Minecraft 1.21.11 / 26.2 uses a separate use_remainder component.
+            if short_id in BOWL_FOODS:
+                lines += ["    use_remainder:", "      minecraft_type: BOWL"]
+            elif short_id in {"apple_cider", "glow_berry_custard"}:
+                lines += ["    use_remainder:", "      minecraft_type: GLASS_BOTTLE"]
             if short_id in FOOD_EFFECTS:
                 effect, duration, amplifier, probability = FOOD_EFFECTS[short_id]
                 lines += [
