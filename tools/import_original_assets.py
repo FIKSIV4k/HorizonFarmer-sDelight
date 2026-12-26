@@ -176,11 +176,31 @@ def humanize(identifier: str) -> str:
 
 
 def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Path) -> int:
+    # Prefer the official Russian localisation. Some block-like models have
+    # only a block.* translation key, even though Nexo exposes them as items.
     translations = {}
+    fallback_translations = {}
     try:
-        translations = json.loads(archive.read("assets/farmersdelight/lang/en_us.json"))
+        translations = json.loads(archive.read("assets/farmersdelight/lang/ru_ru.json"))
     except KeyError:
         pass
+    try:
+        fallback_translations = json.loads(archive.read("assets/farmersdelight/lang/en_us.json"))
+    except KeyError:
+        pass
+
+    def translated_name(model: str, preferred_kind: str) -> str:
+        alternate_kind = "block" if preferred_kind == "item" else "item"
+        keys = (
+            f"{preferred_kind}.farmersdelight.{model}",
+            f"{alternate_kind}.farmersdelight.{model}",
+        )
+        for dictionary in (translations, fallback_translations):
+            for key in keys:
+                value = dictionary.get(key)
+                if isinstance(value, str) and value.strip():
+                    return value
+        return humanize(model)
 
     item_models = sorted(
         name.split("/")[-1][:-5] for name in names
@@ -193,7 +213,7 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
 
     entries: dict[str, tuple[str, str, str]] = {}
     for model in item_models:
-        display = translations.get(f"item.farmersdelight.{model}", humanize(model))
+        display = translated_name(model, "item")
         material = {
             "flint_knife": "STONE_SWORD",
             "iron_knife": "IRON_SWORD",
@@ -204,7 +224,7 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
         entries[f"fd_{model}"] = (display, f"farmersdelight:item/{model}", material)
 
     for model in block_models:
-        translation = translations.get(f"block.farmersdelight.{model}")
+        translation = translated_name(model, "block")
         if translation:
             entries.setdefault(f"fd_{model}", (translation, f"farmersdelight:block/{model}", "PAPER"))
 
@@ -218,7 +238,10 @@ def generate_nexo_config(archive: zipfile.ZipFile, names: list[str], output: Pat
             f"{item_id}:",
             f"  itemname: {yaml_quote('<!italic><white>' + display)}",
             f"  material: {material}",
-            "  Pack:",
+            # Use Minecraft's modern ItemModel component directly (1.21.4+ / 26.2).
+            # The referenced source model remains in assets/farmersdelight/models/...
+            "  ItemModel:",
+            "    type: model",
             f"    model: {model}",
         ]
         if short_id in FOOD_STATS:
