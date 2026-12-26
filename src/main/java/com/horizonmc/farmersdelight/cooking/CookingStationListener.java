@@ -109,14 +109,18 @@ public final class CookingStationListener implements Listener {
     }
 
     public void shutdown() {
-        persistNow();
+        // Drain queued snapshots first, then write the final main-thread snapshot.
+        // This prevents an older async write from overwriting the final state.
         diskWriter.shutdown();
         try {
-            if (!diskWriter.awaitTermination(3, TimeUnit.SECONDS)) diskWriter.shutdownNow();
+            if (!diskWriter.awaitTermination(3, TimeUnit.SECONDS)) {
+                diskWriter.shutdownNow();
+            }
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
             diskWriter.shutdownNow();
         }
+        persistNow();
     }
 
     @EventHandler
@@ -241,18 +245,25 @@ public final class CookingStationListener implements Listener {
         }
 
         if (empty(station.inventory.getItem(OUTPUT_SLOT))) {
-            recipes.consumeIngredients(recipe, station.inventory);
             ItemStack output = recipes.createItem(recipe.resultId(), recipe.resultAmount());
             if (output == null) {
+                // Keep all ingredients if the corresponding Nexo item is missing.
                 plugin.getLogger().warning("Could not create result " + recipe.resultId()
-                        + " for cooking recipe " + recipe.id() + ". The Nexo item may be missing.");
-            } else {
-                station.inventory.setItem(OUTPUT_SLOT, output);
+                        + " for cooking recipe " + recipe.id() + ". Ingredients were preserved.");
+                station.endAtMillis = 0L;
+                station.recipeId = null;
+                queueSave();
+                return;
             }
+            recipes.consumeIngredients(recipe, station.inventory);
+            station.inventory.setItem(OUTPUT_SLOT, output);
         }
         station.endAtMillis = 0L;
         station.recipeId = null;
-        if (station.location.getChunk().isLoaded()) playFinishEffects(station.location);
+        if (station.location.getWorld().isChunkLoaded(
+                station.location.getBlockX() >> 4, station.location.getBlockZ() >> 4)) {
+            playFinishEffects(station.location);
+        }
         for (Player viewer : viewers(station)) viewer.sendMessage("§aБлюдо готово! Забери его из котла.");
         queueSave();
     }
