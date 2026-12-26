@@ -14,6 +14,10 @@ settings:
   # This is not run on normal restarts when nothing changed.
   auto-reload-nexo: true
 
+  # Force-send the rebuilt Nexo pack once after import (also covers send_on_reload: false).
+  # Only runs when Farmer's Delight assets or item definitions changed.
+  force-pack-send-after-import: true
+
   # Event-only effects. Disabling these does not affect the cooking mechanics.
   cooking-visuals: true
   cooking-sounds: true
