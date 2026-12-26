@@ -1,0 +1,19 @@
+name: HorizonFarmersDelight
+version: 0.1.0-SNAPSHOT
+main: com.horizonmc.farmersdelight.FarmersDelightPlugin
+api-version: '26.2'
+load: POSTWORLD
+depend:
+  - Nexo
+authors:
+  - HorizonMC
+description: Full server-side Farmer's Delight port for Purpur 26.2.
+commands:
+  farmersdelight:
+    description: Farmer's Delight administration and item commands.
+    aliases: [fd, farmers]
+    usage: /fd give <item-id> [amount]
+permissions:
+  farmersdelight.admin:
+    description: Allows use of Farmer's Delight administration commands.
+    default: op
