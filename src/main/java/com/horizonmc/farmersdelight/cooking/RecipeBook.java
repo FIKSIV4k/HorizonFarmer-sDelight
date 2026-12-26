@@ -136,7 +136,7 @@ public final class RecipeBook implements Listener {
         ItemMeta meta = item.getItemMeta();
         if (meta != null) {
             List<String> lore = new ArrayList<>();
-            lore.add("§7Результат: §f" + pretty(card.resultId()));
+            lore.add("§7Результат: §f" + catalog.localizedName(card.resultId()));
             lore.add("§7Количество: §f" + card.resultAmount());
             lore.add("§8 ");
             lore.add("§eИнгредиенты:");
@@ -187,13 +187,6 @@ public final class RecipeBook implements Listener {
             case "heating" -> "Печь и коптильня";
             default -> "Рецепты";
         };
-    }
-
-    private static String pretty(String id) {
-        if (id == null) return "Неизвестный предмет";
-        int separator = id.indexOf(':');
-        String value = separator >= 0 ? id.substring(separator + 1) : id;
-        return value.replace('_', ' ');
     }
 
     private static final class BookHolder implements InventoryHolder {
